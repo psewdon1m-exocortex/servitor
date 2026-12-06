@@ -4,9 +4,9 @@ import (
 	"context"
 	"os"
 	"time"
-	"updater/internal/config"
-	"updater/internal/kernel"
-	"updater/internal/release"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
+	"servitor/internal/release"
 )
 
 func (e *Engine) Check(headID string) (map[string]any, error) {

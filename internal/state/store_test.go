@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 func TestPruneBoundsFinishedJobsAndBackups(t *testing.T) {

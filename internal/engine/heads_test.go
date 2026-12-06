@@ -11,10 +11,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"updater/internal/config"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/release"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/release"
 )
 
 // Signature verification is exercised by releaseauth tests. This regression

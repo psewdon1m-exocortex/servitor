@@ -9,8 +9,8 @@ import (
 	"io"
 	"os"
 	"time"
-	"updater/internal/component"
-	"updater/internal/config"
+	"servitor/internal/component"
+	"servitor/internal/config"
 )
 
 func handleWyvern(runtime config.Runtime, args []string) {

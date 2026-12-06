@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/kernel"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
 )
 
 type Source struct {
@@ -22,7 +22,7 @@ type Source struct {
 }
 
 func Resolve(runtime config.Runtime, component string) (Source, error) {
-	if component != "updater" && component != "neptune" && component != "gryphon" && component != "wyvern" && component != "window" {
+	if component != "servitor" && component != "updater" && component != "neptune" && component != "gryphon" && component != "wyvern" && component != "window" {
 		return Source{}, fmt.Errorf("unknown host component %q", component)
 	}
 	cfg, err := config.LoadHost(runtime)

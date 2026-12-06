@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.18 — Servitor transition
+
+- Keep the existing Updater release channel and signing pin for in-place upgrades.
+- Install the `servitor` command and ship signed Servitor payloads for Linux amd64 and arm64.
+- Adopt an enrolled Neptune backup worker under `servitor-backup.service` with the existing registration and durable state. Restore the original unit on failed identity checks or explicit rollback.
+- Verify the signed release, native systemd adoption, replay, restart, rollback and resumption from existing Neptune state.
+
 ## 0.6.17 — 2026-10-11
 
 - Retry transient Saturn host-recovery requests with bounded backoff while

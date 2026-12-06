@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 type missingImageRunner struct {

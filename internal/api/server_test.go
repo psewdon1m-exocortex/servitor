@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/release"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/release"
+	"servitor/internal/state"
 )
 
 func TestHealthAndInvalidUpdate(t *testing.T) {

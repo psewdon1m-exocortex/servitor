@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/state"
 )
 
 func TestStreamingSpoolHTTPAuthenticatesBeforeBodyAndSeals(t *testing.T) {

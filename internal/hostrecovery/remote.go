@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 type PublishedArchive struct {

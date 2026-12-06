@@ -200,12 +200,12 @@ Verification: complete Go suite, `go vet`, Linux binary build, focused API/compo
 
 ## Try the console
 
-From the Updater repository on Linux:
+From the Servitor source checkout on Linux:
 
 ```sh
-CGO_ENABLED=0 go build -o /tmp/updater ./cmd/updater
-/tmp/updater tui --demo
-python3 scripts/test-tui-pty.py /tmp/updater --output /tmp/updater-tui-check
+CGO_ENABLED=0 go build -o /tmp/servitor ./cmd/servitor
+/tmp/servitor tui --demo
+python3 scripts/test-tui-pty.py /tmp/servitor --output /tmp/servitor-tui-check
 ```
 
 Demo mode needs no root privileges or running services. To administer the host,

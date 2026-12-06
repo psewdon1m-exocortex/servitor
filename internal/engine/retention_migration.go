@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"updater/internal/config"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/state"
 )
 
 // MigrateBackupRetention runs before serving requests. Legacy job metadata and

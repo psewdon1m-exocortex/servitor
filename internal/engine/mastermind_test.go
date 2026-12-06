@@ -17,11 +17,11 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"updater/internal/config"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/release"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/release"
+	"servitor/internal/state"
 )
 
 type groupRunner struct {

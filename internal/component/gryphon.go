@@ -19,10 +19,10 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"updater/internal/releaseauth"
+	"servitor/internal/releaseauth"
 
-	"updater/internal/config"
-	"updater/internal/hostrelease"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
 )
 
 const gryphonApp = "/usr/local/lib/gryphon/app"

@@ -10,7 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func Run(arguments []string, socket string) error {

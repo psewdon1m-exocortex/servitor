@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"time"
-	"updater/internal/config"
-	"updater/internal/hostrelease"
-	"updater/internal/release"
-	"updater/internal/releaseauth"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
+	"servitor/internal/release"
+	"servitor/internal/releaseauth"
 )
 
 // Wyvern is a shared runtime whose authoritative state is in Kernel/Volt.

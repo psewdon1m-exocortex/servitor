@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func wyvernLines(view console.WyvernView) []string {

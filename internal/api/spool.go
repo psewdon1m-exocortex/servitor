@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/state"
 )
 
 type progressingBody struct {

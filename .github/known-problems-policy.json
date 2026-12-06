@@ -8,7 +8,7 @@
   "not_applicable": {
     "no_public_web": {
       "ids": ["HLT-02", "HLT-03", "HLT-05", "HLT-06", "HLT-10", "HLT-12", "INT-09", "INT-10", "INT-11", "NET-01", "NET-02", "NET-03", "NET-04", "NET-05", "NET-06", "NET-08", "NET-09", "NET-10", "NET-11", "NET-12", "NET-13", "OPS-07"],
-      "reason": "Updater has no public HTTP listener, Nginx vhost, browser UI, webhook or web upload route; inspected cmd/updater, systemd/updater.service and internal/api. Those edges belong to separate application heads."
+      "reason": "The Updater bridge release has no public HTTP listener, Nginx vhost, browser UI, webhook or web upload route; inspected cmd/servitor, systemd/updater.service and internal/api. Those edges belong to separate application heads."
     },
     "no_dashboard_metrics": {
       "ids": ["HLT-04"],
@@ -16,7 +16,7 @@
     },
     "no_remote_storage": {
       "ids": ["DATA-05", "DATA-07", "DATA-08", "DATA-10", "HLT-07", "TRUST-02"],
-      "reason": "Updater has no SFTP client, independent remote storage account, object namespace or replication workflow; inspected internal/hostrecovery and internal/state. Neptune and application heads own external storage."
+      "reason": "This gate covers the Updater bridge payload. It does not include the Servitor backup worker or its Saturn interactions. Inspected internal/hostrecovery and internal/state for the bridge."
     },
     "no_operator_access_key": {
       "ids": ["BST-08", "BST-13"],

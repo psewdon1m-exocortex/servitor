@@ -17,9 +17,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"updater/internal/config"
-	"updater/internal/model"
-	"updater/internal/release"
+	"servitor/internal/config"
+	"servitor/internal/model"
+	"servitor/internal/release"
 )
 
 var componentNames = []string{"core", "runtime", "worker"}

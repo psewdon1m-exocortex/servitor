@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 // InitializeGryphon reuses a healthy per-host installation and preserves bindings.

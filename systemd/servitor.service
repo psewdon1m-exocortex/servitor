@@ -1,0 +1,28 @@
+[Unit]
+Description=Exocortex Servitor host service
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/servitor serve
+Restart=on-failure
+RestartSec=3
+User=root
+Group=updater
+UMask=0007
+EnvironmentFile=/etc/exocortex/updater/.env
+Environment=SERVITOR_MANAGED_BACKUP=true
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=200
+RuntimeDirectory=exocortex exocortex-admin
+RuntimeDirectoryPreserve=yes
+StateDirectory=updater
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/dev/shm /run/exocortex /run/exocortex-admin -/run/neptune -/run/gryphon -/run/gryphon-admin -/run/wyvern -/run/wyvern-admin -/run/window -/run/window-admin /var/lib/updater -/var/lib/neptune -/var/lib/gryphon -/var/lib/wyvern -/var/lib/window-ssh -/var/cache/neptune /etc/exocortex -/etc/neptune -/etc/gryphon -/etc/wyvern -/etc/vault /etc/systemd/journald@wyvern.conf.d /opt/exocortex -/opt/volt -/opt/vault -/usr/local/lib/neptune -/usr/local/lib/gryphon -/usr/local/lib/window /usr/local/lib/updater /usr/local/lib/servitor
+
+[Install]
+WantedBy=multi-user.target

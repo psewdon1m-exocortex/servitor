@@ -24,10 +24,10 @@ import (
 	"syscall"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 var neptuneInitializationLock sync.Mutex

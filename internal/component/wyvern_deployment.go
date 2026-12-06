@@ -15,8 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"updater/internal/console"
-	"updater/internal/release"
+	"servitor/internal/console"
+	"servitor/internal/release"
 )
 
 const wyvernUnitPath = "/etc/exocortex/units/wyvern.service"

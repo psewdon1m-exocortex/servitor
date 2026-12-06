@@ -6,12 +6,12 @@ import (
 	"errors"
 	"net/http"
 	"time"
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/hostrelease"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/release"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/release"
 )
 
 func (s Server) candidate(headID, kind string) (release.Candidate, error) {

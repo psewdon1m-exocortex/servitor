@@ -15,13 +15,13 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/hostrecovery"
-	"updater/internal/imagecache"
-	"updater/internal/kernel"
-	"updater/internal/model"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/hostrecovery"
+	"servitor/internal/imagecache"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
 )
 
 var operatorID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)

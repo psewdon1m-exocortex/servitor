@@ -9,7 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func loaded() Model {

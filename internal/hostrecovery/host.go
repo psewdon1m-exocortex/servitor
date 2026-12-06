@@ -16,7 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func reconnectHeads() error {

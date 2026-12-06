@@ -1,4 +1,4 @@
-name: Release Updater
+name: Release Servitor transition
 
 on:
   push:
@@ -32,8 +32,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.24.x'
+          go-version-file: go.mod
           cache: true
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: backup/global.json
       - name: Require exact tag at current main and no existing release
         shell: bash
         run: |
@@ -43,7 +46,7 @@ jobs:
           status="$(curl -sS -L -o /dev/null -w '%{http_code}' --retry 3 \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME")"
           [[ "$status" == 404 ]] || { echo "Release exists or GitHub returned HTTP $status" >&2; exit 1; }
-      - name: Build a reproducible candidate without the production signer
+      - name: Build the qualification candidate without the production signer
         env:
           WYVERN_RELEASE_PUBLIC_KEY: ${{ vars.WYVERN_RELEASE_PUBLIC_KEY }}
         shell: bash
@@ -61,9 +64,25 @@ jobs:
           openssl pkey -pubin -in "$RUNNER_TEMP/wyvern.pem" -noout
           export WYVERN_RELEASE_PUBLIC_KEY_FILE="$RUNNER_TEMP/wyvern.pem"
           bash scripts/build-release.sh "${GITHUB_REF_NAME#updater-v}" candidate-artifacts
+          for platform in linux-amd64 linux-arm64; do
+            bash scripts/build-servitor-payload.sh "${GITHUB_REF_NAME#updater-v}" "$platform" candidate-artifacts
+          done
           python3 scripts/test-legacy-installer.py \
             "candidate-artifacts/updater-${GITHUB_REF_NAME#updater-v}-install.tar.gz" \
             release-trust/window.pem
+      - name: Qualify adoption and rollback under native systemd
+        shell: bash
+        run: |
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && $(cat /proc/1/comm) == systemd ]]
+          legacy="$RUNNER_TEMP/legacy-neptune"
+          mkdir -p "$legacy"
+          base=https://github.com/psewdon1m-exocortex/neptune/releases/download/neptune-v0.2.2
+          for asset in neptune-linux-release-linux-x64.json neptune-linux-release-linux-x64.json.sig.json neptune-linux-0.2.2-linux-x64.tar.gz; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 "$base/$asset" -o "$legacy/$asset"
+          done
+          printf '%s\n' isolated-servitor-systemd-fixture | sudo tee /etc/servitor-qa-id >/dev/null
+          sudo bash scripts/test-systemd-adoption.sh "$legacy" \
+            "candidate-artifacts/servitor-${GITHUB_REF_NAME#updater-v}-linux-amd64.tar.gz" release-trust/neptune.pem
       - name: Evaluate every Part 12 ID before signing credentials
         shell: bash
         run: |
@@ -78,6 +97,9 @@ jobs:
           path: |
             candidate.json
             pre-release-gate.json
+            candidate-artifacts/servitor-*.tar.gz
+            candidate-artifacts/servitor-*.tar.gz.sha256
+            candidate-artifacts/servitor-release-*.json
           if-no-files-found: error
           retention-days: 90
 
@@ -105,7 +127,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.24.x'
+          go-version-file: go.mod
           cache: true
       - uses: actions/download-artifact@v4
         with:
@@ -130,7 +152,10 @@ jobs:
           openssl pkey -pubin -in "$RUNNER_TEMP/wyvern.pem" -noout
           export WYVERN_RELEASE_PUBLIC_KEY_FILE="$RUNNER_TEMP/wyvern.pem"
           node scripts/sign-release.mjs --export-public-key release-artifacts/updater.pem
+          printf '%s  %s\n' 5bb6d75e1fe2ddc400501723ce27f1de00e80119943fbe90b08952a61f1e6ca4 release-artifacts/updater.pem | sha256sum -c -
           bash scripts/build-release.sh "${GITHUB_REF_NAME#updater-v}"
+          cp candidate-artifacts/servitor-*.tar.gz candidate-artifacts/servitor-*.tar.gz.sha256 \
+            candidate-artifacts/servitor-release-*.json release-artifacts/
           python3 scripts/test-legacy-installer.py \
             "release-artifacts/updater-${GITHUB_REF_NAME#updater-v}-install.tar.gz" \
             release-trust/window.pem
@@ -139,7 +164,8 @@ jobs:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         shell: bash
         run: |
-          node scripts/sign-release.mjs release-artifacts/updater-release.json
+          node scripts/sign-release.mjs release-artifacts/updater-release.json \
+            release-artifacts/servitor-release-linux-amd64.json release-artifacts/servitor-release-linux-arm64.json
           node scripts/build-bootstrap.mjs bootstrap.sh release-artifacts/updater.pem \
             release-artifacts/bootstrap.sh "${GITHUB_REF_NAME#updater-v}"
           sh -n release-artifacts/bootstrap.sh
@@ -172,7 +198,7 @@ jobs:
           [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
           gh release create "$GITHUB_REF_NAME" release-artifacts/* \
             --verify-tag --draft --latest=false --generate-notes \
-            --title "Updater ${GITHUB_REF_NAME#updater-v}"
+            --title "Servitor ${GITHUB_REF_NAME#updater-v} transition"
       - name: Compare draft downloads
         env:
           GH_TOKEN: ${{ github.token }}

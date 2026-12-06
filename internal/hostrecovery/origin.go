@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
-	"updater/internal/config"
-	"updater/internal/kernel"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
 )
 
 func ResolveOrigin(runtime config.Runtime, override string) (string, error) {

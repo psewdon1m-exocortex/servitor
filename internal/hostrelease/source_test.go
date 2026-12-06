@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func TestWindowExactBootstrapRequiresSeededSource(t *testing.T) {

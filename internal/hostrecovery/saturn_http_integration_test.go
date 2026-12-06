@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 // Saturn's disposable Nest/Fastify fixture starts this test explicitly. TLS is

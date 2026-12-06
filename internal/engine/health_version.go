@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"updater/internal/config"
-	"updater/internal/release"
+	"servitor/internal/config"
+	"servitor/internal/release"
 )
 
 var errMissingRunningVersion = errors.New("running service does not report a version")

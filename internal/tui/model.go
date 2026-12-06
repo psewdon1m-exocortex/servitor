@@ -13,7 +13,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 type screen int

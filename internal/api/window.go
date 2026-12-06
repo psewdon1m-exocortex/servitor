@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"time"
 
-	"updater/internal/component"
-	"updater/internal/console"
+	"servitor/internal/component"
+	"servitor/internal/console"
 )
 
 var windowAdminSocket = "/run/window-admin/admin.sock"

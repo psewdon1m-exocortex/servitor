@@ -79,7 +79,7 @@ func validateHost(cfg HostConfig) error {
 		}
 	}
 	for component, raw := range cfg.ReleaseSources {
-		if component != "updater" && component != "neptune" && component != "gryphon" && component != "wyvern" && component != "window" {
+		if component != "servitor" && component != "updater" && component != "neptune" && component != "gryphon" && component != "wyvern" && component != "window" {
 			return fmt.Errorf("unknown host component %q", component)
 		}
 		if !validHTTPS(raw) {

@@ -12,7 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 type deploymentFile struct {

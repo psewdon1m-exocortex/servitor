@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/hostrecovery"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/hostrecovery"
+	"servitor/internal/state"
 )
 
 func TestOperatorHostConnectionHistorySurvivesRecovery(t *testing.T) {

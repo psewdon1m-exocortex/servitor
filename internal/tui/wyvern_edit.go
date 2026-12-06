@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func wyvernManagementAction(action string) bool {

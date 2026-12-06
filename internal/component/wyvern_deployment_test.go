@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func wyvernManifest(version string) WyvernManifest {

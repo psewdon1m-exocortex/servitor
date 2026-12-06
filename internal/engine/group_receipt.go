@@ -4,7 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 // Same saved-copy proof as single-image heads, checked against a scoped sealed

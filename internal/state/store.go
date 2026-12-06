@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 type Store struct {

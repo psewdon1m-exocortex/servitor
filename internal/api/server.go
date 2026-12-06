@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/imagecache"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/imagecache"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 type Server struct {
@@ -123,7 +123,7 @@ func (s Server) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/components/neptune-linux/update", func(w http.ResponseWriter, request *http.Request) {
 		writeError(w, http.StatusForbidden, errors.New("Update Neptune with sudo updater tui"))
 	})
-	mux.HandleFunc("POST /v1/components/neptune-linux/initialize", func(w http.ResponseWriter, request *http.Request) {
+	registerBackupRoute(mux, http.MethodPost, "/initialize", func(w http.ResponseWriter, request *http.Request) {
 		request.Body = http.MaxBytesReader(w, request.Body, 64*1024)
 		var payload model.NeptuneInitializationRequest
 		decoder := json.NewDecoder(request.Body)
@@ -147,7 +147,7 @@ func (s Server) Handler() http.Handler {
 		}
 		writeJSON(w, http.StatusAccepted, job)
 	})
-	mux.HandleFunc("POST /v1/components/neptune-linux/unlink", func(w http.ResponseWriter, request *http.Request) {
+	registerBackupRoute(mux, http.MethodPost, "/unlink", func(w http.ResponseWriter, request *http.Request) {
 		request.Body = http.MaxBytesReader(w, request.Body, 4096)
 		var payload component.NeptuneUnlinkRequest
 		decoder := json.NewDecoder(request.Body)
@@ -171,7 +171,7 @@ func (s Server) Handler() http.Handler {
 		}
 		writeJSON(w, http.StatusAccepted, job)
 	})
-	mux.HandleFunc("GET /v1/components/neptune-linux/initializations/{id}", func(w http.ResponseWriter, request *http.Request) {
+	registerBackupRoute(mux, http.MethodGet, "/initializations/{id}", func(w http.ResponseWriter, request *http.Request) {
 		headID := request.URL.Query().Get("head_id")
 		if err := s.authorize(request, headID); err != nil {
 			writeError(w, http.StatusUnauthorized, err)
@@ -239,12 +239,20 @@ func (s Server) Handler() http.Handler {
 	return withLocalHeaders(mux)
 }
 
+func registerBackupRoute(mux *http.ServeMux, method, path string, handler http.HandlerFunc) {
+	mux.HandleFunc(method+" /v1/components/servitor-backup"+path, handler)
+	mux.HandleFunc(method+" /v1/components/neptune-linux"+path, handler)
+}
+
 func (s Server) authorize(request *http.Request, headID string) error {
 	head, err := config.LoadHead(s.Runtime, headID)
 	if err != nil {
 		return err
 	}
-	provided := request.Header.Get("X-Updater-Token")
+	provided := request.Header.Get("X-Servitor-Token")
+	if provided == "" {
+		provided = request.Header.Get("X-Updater-Token")
+	}
 	if len(provided) != len(head.ControlToken) ||
 		subtle.ConstantTimeCompare([]byte(provided), []byte(head.ControlToken)) != 1 {
 		return errors.New("invalid updater control token")

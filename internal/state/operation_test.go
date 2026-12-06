@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 func TestPendingMastermindRecoveryReservesHostForItsOwnRollback(t *testing.T) {

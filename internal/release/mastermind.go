@@ -3,7 +3,7 @@ package release
 import (
 	"errors"
 	"regexp"
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 var pinnedComponent = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$`)

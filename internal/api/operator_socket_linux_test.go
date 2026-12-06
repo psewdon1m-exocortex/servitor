@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func TestOperatorSocketPermissionsCollisionAndUnexpectedPaths(t *testing.T) {

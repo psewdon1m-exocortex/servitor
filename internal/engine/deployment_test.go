@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func deploymentFixture(t *testing.T, service string) string {

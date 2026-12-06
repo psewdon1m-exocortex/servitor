@@ -9,7 +9,7 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 // The authenticated head signs the exact ZIP handed to the operator. The

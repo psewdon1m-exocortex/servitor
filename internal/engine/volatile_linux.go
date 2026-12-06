@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 // Called after the single daemon has claimed its socket, before accepting work.

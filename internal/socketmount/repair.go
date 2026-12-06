@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 type containerMount struct {

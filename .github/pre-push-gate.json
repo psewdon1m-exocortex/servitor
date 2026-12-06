@@ -14,6 +14,8 @@
         "internal/hostrecovery/transaction.go",
         "internal/hostrecovery/window.go",
         "internal/hostrecovery/window_test.go",
+        "internal/migration/backup_test.go",
+        "scripts/test-backup-adoption.py",
         "docs/WINDOW_RECOVERY.md"
       ]
     },
@@ -22,6 +24,7 @@
       "evidence": [
         "DEPLOYMENT_READINESS.md",
         "internal/selfupdate/selfupdate.go",
+        "internal/releaseauth/servitor.go",
         "internal/selfupdate/installer_test.go"
       ]
     },
@@ -38,6 +41,7 @@
       "evidence": [
         "README.md",
         "DEPLOYMENT_READINESS.md",
+        "docs/SERVITOR-MIGRATION.md",
         "docs/TUI.md"
       ]
     },

@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 type NeptuneUnlinkRequest struct {

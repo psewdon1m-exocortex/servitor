@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/release"
-	"updater/internal/releaseauth"
+	"servitor/internal/config"
+	"servitor/internal/release"
+	"servitor/internal/releaseauth"
 )
 
 // InstallPinnedHelper consumes an exact signed helper bundle carried by an
@@ -64,6 +64,13 @@ func InstallPinnedHelper(runtimeConfig config.Runtime, kind, directory string) (
 	}
 	if err := verifySHA256(archive, identity.SHA256); err != nil {
 		return "", err
+	}
+	if kind == "neptune" && servitorManagesBackup() {
+		installed, err := InstallLatestNeptune(runtimeConfig, "")
+		if err == nil && release.Upgrade(identity.Version, installed) {
+			err = fmt.Errorf("the Servitor backup worker must be updated to at least %s", identity.Version)
+		}
+		return installed, err
 	}
 	if installed, err := InstalledVersion(kind); err == nil {
 		if release.Upgrade(identity.Version, installed) {

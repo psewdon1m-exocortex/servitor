@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 func TestJobsAndPrivilegedOperationsStayInsideHeadBoundary(t *testing.T) {

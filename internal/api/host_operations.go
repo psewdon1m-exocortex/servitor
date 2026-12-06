@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/model"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/model"
 )
 
 func hostComponent(kind string) bool {

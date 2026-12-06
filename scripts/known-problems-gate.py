@@ -120,11 +120,15 @@ def archive_parts(archive: pathlib.Path) -> tuple[bytes, bytes]:
 def candidate_values(artifacts: pathlib.Path, release_version: str) -> dict[str, str]:
     archive = artifacts / f"updater-{release_version}-install.tar.gz"
     installer, unit = archive_parts(archive)
-    return {
+    checksums = {
         "binary_sha256": sha(artifacts / "updater-linux-amd64"),
         "installer_script_sha256": hashlib.sha256(installer).hexdigest(),
         "unit_sha256": hashlib.sha256(unit).hexdigest(),
     }
+    for platform in ("linux-amd64", "linux-arm64"):
+        for name in (f"servitor-{release_version}-{platform}.tar.gz", f"servitor-release-{platform}.json"):
+            checksums[name] = sha(artifacts / name)
+    return checksums
 
 
 def verify_signed(artifacts: pathlib.Path, release_version: str, candidate: dict) -> None:
@@ -143,13 +147,16 @@ def verify_signed(artifacts: pathlib.Path, release_version: str, candidate: dict
     }:
         stop("Signed Updater manifest differs from exact release assets")
     if candidate_values(artifacts, release_version) != candidate:
-        stop("Signed Updater binary, installer or unit differs from pre-signing candidate")
+        stop("Signed Updater or Servitor payload differs from the pre-signing candidate")
     for name in ("updater-linux-amd64", archive_name, f"updater_{release_version}_amd64.deb"):
         checksum = artifacts / f"{name}.sha256"
         if checksum.read_text(encoding="utf-8").strip() != f"{sha(artifacts / name)}  {name}":
             stop(f"Updater checksum does not match {name}")
     if subprocess.check_output([str(artifacts / "updater-linux-amd64"), "version"], text=True).strip() != release_version:
         stop("Built Updater runtime version differs from release tag")
+    for platform in ("linux-amd64", "linux-arm64"):
+        subprocess.run([str(artifacts / "updater-linux-amd64"), "verify-release", str(artifacts), "--platform", platform],
+                       env={**os.environ, "EXOCORTEX_RELEASE_TRUST_DIR": str(artifacts.resolve())}, check=True)
     public = artifacts / "updater.pem"
     der = subprocess.check_output(["openssl", "pkey", "-pubin", "-in", str(public), "-outform", "DER"])
     if envelope.get("schema") != "exocortex.release-signature.v1" or envelope.get("algorithm") != "RSA-PSS-SHA256" or envelope.get("key_id") != hashlib.sha256(der).hexdigest():

@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 // BeginOperation serializes host mutations across daemon requests, CLI and

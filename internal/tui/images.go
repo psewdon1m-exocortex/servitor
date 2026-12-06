@@ -3,7 +3,7 @@ package tui
 import (
 	"fmt"
 
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func imagePlanLines(plan console.ImagePlan) []string {

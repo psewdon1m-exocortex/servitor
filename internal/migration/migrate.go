@@ -19,9 +19,9 @@ import (
 	"os"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/model"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/model"
 )
 
 const maxBackup = 128 * 1024 * 1024

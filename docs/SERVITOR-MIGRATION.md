@@ -1,0 +1,15 @@
+# Migration to Servitor
+
+Servitor ships the host lifecycle service and the unprivileged backup worker in one payload. The first adoption uses the incumbent Linux worker executable and leaves registrations, data and credentials in their original locations. The release candidate also contains `servitor-backupd` built from the pinned Neptune source. See [the backup worker origin](../backup/README.md).
+
+## Existing host adoption
+
+The initial implementation stages backup adoption separately from the privileged service rename. It is intended for a qualified migration release with both versions available. `servitor backup adopt` takes the existing installation and host-operation locks, records the incumbent worker's client identity and unit, then hands the Unix socket to `servitor-backup.service`. The old unit name becomes an alias. `servitor backup adopt --rollback` reverses the unit handoff without rewinding SQLite or changing the remote registration. A migration left in progress is reconciled before retrying.
+
+The installer and release qualification must exercise an existing host image with registered projects, an archive interrupted at a nonzero offset, an active or scheduled mirror and the Mastermind generation acknowledgment. Verify application updates, recovery backups, reboot persistence and the existing socket mounts before approving rollout. Pending local work keeps its stored identity, archive and original idempotency key.
+
+## Release and consumer transition
+
+The canonical payload uses `servitor-<version>-<platform>.tar.gz`, the `servitor` CLI and the two Servitor units. The legacy qualified release path remains available for the bridge. Publish and qualify the signed transition before renaming the GitHub repository or changing consumer pins. Switch application installers and deployment manifests together with the new bootstrap. Verify both old pinned inputs and newly published artifacts through the repository rename. Existing Windows Neptune uses its own release repository and update contract.
+
+The host test matrix includes Linux amd64 and arm64. Kernel Register names are switched separately by the operator. Keep the existing keys and access grants usable until the installed bridge can resolve the newly configured source. Existing reports, signed manifests and historic recovery archives preserve their original identities.

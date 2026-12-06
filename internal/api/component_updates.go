@@ -9,10 +9,10 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/model"
-	"updater/internal/release"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/model"
+	"servitor/internal/release"
 )
 
 func (s Server) componentUpdates(mux *http.ServeMux) {

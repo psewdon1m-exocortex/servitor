@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"updater/internal/api"
-	"updater/internal/config"
-	"updater/internal/hostrelease"
-	"updater/internal/release"
-	"updater/internal/releaseauth"
+	"servitor/internal/api"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
+	"servitor/internal/release"
+	"servitor/internal/releaseauth"
 )
 
 type manifest struct {

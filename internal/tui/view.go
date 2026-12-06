@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 type row struct {

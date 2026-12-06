@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"updater/internal/console"
+	"servitor/internal/console"
 )
 
 func wyvernFixture(t *testing.T) (Server, *atomic.Int32) {

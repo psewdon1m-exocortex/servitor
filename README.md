@@ -1,4 +1,6 @@
-# updater
+# Servitor
+
+Servitor combines the Exocortex host lifecycle service and the Linux backup worker. [The migration contract](docs/SERVITOR-MIGRATION.md) describes the signed-release transition and adoption of existing installations. The operational commands below apply to the legacy release lane during migration.
 
 > Documentation authority: the workspace-wide [Part 00](https://github.com/psewdon1m-exocortex/general/blob/main/PART_00_SYSTEM_UNIFICATION_SPECIFICATION.md)
 > and its applicable Parts are normative. This repository documents

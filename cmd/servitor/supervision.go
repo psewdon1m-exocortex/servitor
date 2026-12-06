@@ -7,11 +7,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
-	"updater/internal/config"
-	"updater/internal/hostrecovery"
-	"updater/internal/model"
-	"updater/internal/selfupdate"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/hostrecovery"
+	"servitor/internal/model"
+	"servitor/internal/selfupdate"
+	"servitor/internal/state"
 )
 
 func activeSupervisor(job model.Job) bool {

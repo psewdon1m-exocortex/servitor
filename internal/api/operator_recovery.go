@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/hostrecovery"
-	"updater/internal/model"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/hostrecovery"
+	"servitor/internal/model"
 )
 
 func recoveryJobID() (string, error) {

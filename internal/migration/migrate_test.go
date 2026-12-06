@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"updater/internal/config"
-	"updater/internal/engine"
+	"servitor/internal/config"
+	"servitor/internal/engine"
 )
 
 func TestSavedOperatorZIPUsesNormalReceiptVerification(t *testing.T) {

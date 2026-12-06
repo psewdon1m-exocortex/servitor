@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/engine"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/engine"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 func operatorFixture(t *testing.T) Server {

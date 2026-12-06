@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"sync"
 	"time"
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/model"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/model"
 )
 
 type lifecycleRequest struct {

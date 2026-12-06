@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 type versionRunner struct {

@@ -9,22 +9,24 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	goruntime "runtime"
 	"strings"
 	"time"
 
-	"updater/internal/api"
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/engine"
-	"updater/internal/hostrecovery"
-	"updater/internal/migration"
-	"updater/internal/selfupdate"
-	"updater/internal/socketmount"
-	"updater/internal/state"
-	"updater/internal/tui"
+	"servitor/internal/api"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/engine"
+	"servitor/internal/hostrecovery"
+	"servitor/internal/migration"
+	"servitor/internal/releaseauth"
+	"servitor/internal/selfupdate"
+	"servitor/internal/socketmount"
+	"servitor/internal/state"
+	"servitor/internal/tui"
 )
 
-var version = "0.6.17"
+var version = "0.6.18"
 var windowKeyBlob = regexp.MustCompile(`^[A-Za-z0-9+/]+={0,2}$`)
 
 func main() {
@@ -101,7 +103,7 @@ func main() {
 				go monitorSupervisors(store)
 			},
 		}
-		fmt.Printf("updater %s listening on %s\n", version, runtime.SocketPath)
+		fmt.Printf("Servitor %s listening on %s\n", version, runtime.SocketPath)
 		exitIf(server.ListenAndServe())
 	case "migrate-head":
 		job, err := migration.Run(runtime, os.Args[2:], os.Stdin)
@@ -123,6 +125,21 @@ func main() {
 		printJSON(store.List())
 	case "version":
 		fmt.Println(version)
+	case "verify-release":
+		if len(os.Args) != 3 && (len(os.Args) != 5 || os.Args[3] != "--platform") {
+			fatal("usage: servitor verify-release <payload-directory> [--platform linux-amd64|linux-arm64]")
+		}
+		trustDirectory := os.Getenv("EXOCORTEX_RELEASE_TRUST_DIR")
+		if trustDirectory == "" {
+			trustDirectory = "/etc/exocortex/release-trust"
+		}
+		platform := "linux-" + goruntime.GOARCH
+		if len(os.Args) == 5 {
+			platform = os.Args[4]
+		}
+		manifest, err := releaseauth.VerifyServitorPayload(os.Args[2], trustDirectory, platform)
+		exitIf(err)
+		printJSON(manifest)
 	case "host":
 		if len(os.Args) == 3 && os.Args[2] == "capabilities" {
 			printJSON(map[string]any{"schema": "exocortex.updater.host-dependencies.v1", "api_version": 1,
@@ -210,7 +227,7 @@ func main() {
 		defer release()
 		exitIf(selfupdate.Run(runtime, headID))
 		fmt.Println("updater was updated successfully")
-	case "neptune":
+	case "backup", "neptune":
 		handleNeptune(runtime, os.Args[2:])
 	case "wyvern":
 		handleWyvern(runtime, os.Args[2:])
@@ -281,37 +298,48 @@ func main() {
 }
 
 func help() {
-	fmt.Println("updater - local Exocortex VPS update worker")
+	fmt.Println("Servitor - Exocortex host service")
 	fmt.Println()
 	fmt.Println("Usage:")
-	fmt.Println("  updater serve")
-	fmt.Println("  updater tui [--demo] [--no-color] [-window]")
-	fmt.Println("  updater register-head <id> <env-file>")
-	fmt.Println("  updater migrate-head --head <id> --version <version> --saved-backup-stdin --confirm-saved")
-	fmt.Println("  updater status")
-	fmt.Println("  updater jobs")
-	fmt.Println("  updater update [--head <id>]")
-	fmt.Println("  updater host configure-kernel --url <https-origin> --token-file <absolute-path> [host-id]")
-	fmt.Println("  updater host capabilities")
-	fmt.Println("  updater host seed-source <component> <https-repository>")
-	fmt.Println("  updater neptune install [--head <id>]")
-	fmt.Println("  updater gryphon install [--head <id>]")
-	fmt.Println("  updater gryphon link --head <id>")
-	fmt.Println("  updater neptune|gryphon install --bundle <verified-directory>")
-	fmt.Println("  updater window pair --key-base64 <public-key-blob>")
-	fmt.Println("  updater window install --version <exact-version>")
-	fmt.Println("  updater neptune enroll --head <id> --project <id> --export-url <loopback-url>")
-	fmt.Println("  updater neptune doctor")
-	fmt.Println("  updater version")
+	fmt.Println("  servitor serve")
+	fmt.Println("  servitor tui [--demo] [--no-color] [-window]")
+	fmt.Println("  servitor register-head <id> <env-file>")
+	fmt.Println("  servitor migrate-head --head <id> --version <version> --saved-backup-stdin --confirm-saved")
+	fmt.Println("  servitor status")
+	fmt.Println("  servitor jobs")
+	fmt.Println("  servitor update [--head <id>]")
+	fmt.Println("  servitor host configure-kernel --url <https-origin> --token-file <absolute-path> [host-id]")
+	fmt.Println("  servitor host capabilities")
+	fmt.Println("  servitor host seed-source <component> <https-repository>")
+	fmt.Println("  servitor backup install [--head <id>]")
+	fmt.Println("  servitor gryphon install [--head <id>]")
+	fmt.Println("  servitor gryphon link --head <id>")
+	fmt.Println("  servitor backup|gryphon install --bundle <verified-directory>")
+	fmt.Println("  servitor window pair --key-base64 <public-key-blob>")
+	fmt.Println("  servitor window install --version <exact-version>")
+	fmt.Println("  servitor backup enroll --head <id> --project <id> --export-url <loopback-url>")
+	fmt.Println("  servitor backup doctor")
+	fmt.Println("  servitor backup adopt [--rollback]")
+	fmt.Println("  servitor version")
+	fmt.Println("  servitor verify-release <payload-directory>")
 }
 
 func handleNeptune(runtime config.Runtime, args []string) {
+	if len(args) >= 1 && args[0] == "adopt" {
+		if len(args) != 1 && (len(args) != 2 || args[1] != "--rollback") {
+			fatal("usage: servitor backup adopt [--rollback]")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		exitIf(migration.AdoptBackup(ctx, runtime, len(args) == 2))
+		return
+	}
 	if len(args) == 3 && args[0] == "install" && args[1] == "--bundle" {
 		release := acquireHostOperation(runtime, "")
 		defer release()
 		selected, err := component.InstallPinnedHelper(runtime, "neptune", args[2])
 		exitIf(err)
-		fmt.Printf("Neptune Linux %s is installed\n", selected)
+		fmt.Printf("Host backup worker %s is installed\n", selected)
 		return
 	}
 	if len(args) == 1 && args[0] == "doctor" {
@@ -330,7 +358,7 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		defer release()
 		selected, err := component.InstallLatestNeptune(runtime, headID)
 		exitIf(err)
-		fmt.Printf("Neptune Linux %s is installed\n", selected)
+		fmt.Printf("Host backup worker %s is installed\n", selected)
 		return
 	}
 	if len(args) == 7 && args[0] == "enroll" && args[1] == "--head" && args[3] == "--project" && args[5] == "--export-url" {
@@ -346,7 +374,7 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		printJSON(result)
 		return
 	}
-	fatal("usage: updater neptune install [--head <id>] | enroll --head <id> --project <id> --export-url <loopback-url> | doctor")
+	fatal("usage: servitor backup install [--head <id>] | enroll --head <id> --project <id> --export-url <loopback-url> | doctor")
 }
 
 func printJSON(value interface{}) {

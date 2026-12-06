@@ -34,7 +34,7 @@ binary="$root/$output/updater-linux-amd64"
   cd "$root"
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -trimpath -ldflags "-s -w -X main.version=${version}" \
-    -o "$binary" ./cmd/updater
+    -o "$binary" ./cmd/servitor
 )
 
 binary_sha="$(sha256sum "$binary" | awk '{print $1}')"

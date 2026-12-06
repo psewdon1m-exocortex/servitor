@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func TestRecoveryOriginUsesOwnKernelPrincipalAndFallsBackOnlyOnOutage(t *testing.T) {

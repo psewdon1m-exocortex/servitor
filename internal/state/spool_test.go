@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 func fixtureSpool(t *testing.T) (*Store, Spool, []byte) {

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/state"
 )
 
 func testCache(t *testing.T) (*Cache, *[]string) {

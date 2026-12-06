@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func TestHeadEnvironmentMergeAndRollback(t *testing.T) {

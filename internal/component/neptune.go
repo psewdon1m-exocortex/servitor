@@ -22,11 +22,11 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	releasesemver "updater/internal/release"
-	"updater/internal/releaseauth"
+	releasesemver "servitor/internal/release"
+	"servitor/internal/releaseauth"
 
-	"updater/internal/config"
-	"updater/internal/hostrelease"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
 )
 
 const neptuneBinary = "/usr/local/lib/neptune/neptuned"
@@ -35,6 +35,7 @@ const neptuneUnit = "/etc/systemd/system/neptune.service"
 const neptuneManagedUnit = "/etc/exocortex/units/neptune.service"
 const neptuneControl = "/usr/local/sbin/neptunectl"
 const neptuneReleaseTagPrefix = "neptune-v"
+const servitorBackupBinary = "/usr/local/lib/servitor/servitor-backupd"
 
 var neptuneVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 var neptuneUpdateLock sync.Mutex
@@ -79,6 +80,9 @@ func latestQualifiedReleaseVersion(releases []githubRelease, prefix string) stri
 }
 
 func CheckNeptune(runtimeConfig config.Runtime, headID, currentVersion string) (NeptuneReleaseCheck, error) {
+	if servitorManagesBackup() {
+		return NeptuneReleaseCheck{}, errors.New("check Servitor releases to update the host backup worker")
+	}
 	if !neptuneVersion.MatchString(strings.TrimSuffix(currentVersion, "-dev")) && !neptuneVersion.MatchString(currentVersion) {
 		return NeptuneReleaseCheck{}, errors.New("invalid installed Neptune version")
 	}
@@ -114,6 +118,18 @@ func CheckNeptune(runtimeConfig config.Runtime, headID, currentVersion string) (
 }
 
 func InstallLatestNeptune(runtimeConfig config.Runtime, headID string) (string, error) {
+	if servitorManagesBackup() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		output, err := exec.CommandContext(ctx, servitorBackupBinary, "version").Output()
+		if err != nil {
+			return "", fmt.Errorf("read Servitor backup worker version: %w", err)
+		}
+		if err := checkNeptuneProject(ctx, "", ""); err != nil {
+			return "", fmt.Errorf("check Servitor backup worker health: %w", err)
+		}
+		return strings.TrimSpace(string(output)), nil
+	}
 	current := "0.0.0"
 	versionContext, cancelVersion := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelVersion()
@@ -187,6 +203,9 @@ func compareVersion(left, right string) int {
 }
 
 func UpdateNeptune(runtimeConfig config.Runtime, headID, version string) error {
+	if servitorManagesBackup() {
+		return errors.New("update Servitor to update the host backup worker")
+	}
 	if !releasesemver.Stable(version) {
 		return errors.New("a stable Neptune version is required")
 	}
@@ -293,12 +312,24 @@ func UpdateNeptune(runtimeConfig config.Runtime, headID, version string) error {
 }
 
 func neptuneInstallationComplete() bool {
+	if servitorManagesBackup() {
+		info, err := os.Stat(servitorBackupBinary)
+		return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0
+	}
 	for _, path := range []string{neptuneBinary, neptuneUnit, neptuneControl} {
 		if info, err := os.Stat(path); err != nil || info.IsDir() {
 			return false
 		}
 	}
 	return true
+}
+
+func servitorManagesBackup() bool {
+	if os.Getenv("SERVITOR_MANAGED_BACKUP") == "true" {
+		return true
+	}
+	target, err := os.Readlink(neptuneUnit)
+	return err == nil && filepath.Base(target) == "servitor-backup.service"
 }
 
 func extractNeptuneUpgradeFiles(archivePath, target string) error {

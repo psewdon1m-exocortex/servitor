@@ -15,10 +15,10 @@ import (
 	"sync"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/hostrelease"
-	"updater/internal/release"
-	"updater/internal/releaseauth"
+	"servitor/internal/config"
+	"servitor/internal/hostrelease"
+	"servitor/internal/release"
+	"servitor/internal/releaseauth"
 )
 
 const windowBinary = "/usr/local/lib/window/window"

@@ -11,6 +11,58 @@ permissions:
   contents: read
 
 jobs:
+  backup:
+    name: Servitor backup worker
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backup
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: backup/global.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: dotnet test tests/Servitor.Backup.Tests/Servitor.Backup.Tests.csproj -c Release
+      - name: Build the Servitor payload for both Linux architectures
+        shell: bash
+        run: |
+          for platform in linux-amd64 linux-arm64; do
+            bash ../scripts/build-servitor-payload.sh 0.0.0 "$platform" "$RUNNER_TEMP/servitor"
+          done
+          cd "$RUNNER_TEMP/servitor"
+          sha256sum -c servitor-0.0.0-linux-amd64.tar.gz.sha256 servitor-0.0.0-linux-arm64.tar.gz.sha256
+          tar -xzf servitor-0.0.0-linux-amd64.tar.gz
+          test "$(servitor/servitor version)" = 0.0.0
+          servitor/servitor-backupd version
+      - name: Check the signed Servitor transition against the existing trust pin
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/servitor"
+          mkdir trust
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$RUNNER_TEMP/servitor-ci-key.pem"
+          RELEASE_SIGNING_KEY_FILE="$RUNNER_TEMP/servitor-ci-key.pem" node "$GITHUB_WORKSPACE/scripts/sign-release.mjs" \
+            --export-public-key trust/updater.pem servitor-release-linux-amd64.json
+          EXOCORTEX_RELEASE_TRUST_DIR="$PWD/trust" servitor/servitor verify-release "$PWD"
+          mkdir tampered
+          cp servitor-release-linux-amd64.json servitor-release-linux-amd64.json.sig.json servitor-0.0.0-linux-amd64.tar.gz tampered/
+          printf 'tampered' >> tampered/servitor-0.0.0-linux-amd64.tar.gz
+          if EXOCORTEX_RELEASE_TRUST_DIR="$PWD/trust" servitor/servitor verify-release "$PWD/tampered"; then
+            exit 1
+          fi
+      - name: Adopt state from the published Neptune Linux worker
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/servitor"
+          base=https://github.com/psewdon1m-exocortex/neptune/releases/download/neptune-v0.2.2
+          for asset in neptune-linux-release-linux-x64.json neptune-linux-release-linux-x64.json.sig.json neptune-linux-0.2.2-linux-x64.tar.gz; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 120 "$base/$asset" -o "$asset"
+          done
+          python3 "$GITHUB_WORKSPACE/scripts/test-backup-adoption.py" "$PWD" \
+            "$GITHUB_WORKSPACE/release-trust/neptune.pem" "$PWD/servitor-0.0.0-linux-amd64.tar.gz"
+
   test:
     name: Go ${{ matrix.go-version }}
     runs-on: ubuntu-latest
@@ -49,7 +101,7 @@ jobs:
       - name: Build Linux binary
         env:
           CGO_ENABLED: "0"
-        run: go build -o /tmp/updater ./cmd/updater
+        run: go build -o /tmp/updater ./cmd/servitor
       - name: Exercise terminal console in a real PTY
         run: python3 scripts/test-tui-pty.py /tmp/updater
       - name: Verify root-only operator socket isolation
@@ -63,7 +115,7 @@ jobs:
 
   pre-push-gate:
     name: Pre-push gate
-    needs: test
+    needs: [test, backup]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,7 +128,7 @@ jobs:
           GATE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: >-
           python3 scripts/pre-push-gate.py
-          --upstream-result "${{ needs.test.result }}"
+          --upstream-result "${{ needs.test.result == 'success' && needs.backup.result || needs.test.result }}"
           --report .pre-push-gate-report.json
       - name: Preserve gate report
         if: ${{ always() }}

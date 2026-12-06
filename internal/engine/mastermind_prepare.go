@@ -10,10 +10,10 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"updater/internal/config"
-	"updater/internal/kernel"
-	"updater/internal/model"
-	"updater/internal/release"
+	"servitor/internal/config"
+	"servitor/internal/kernel"
+	"servitor/internal/model"
+	"servitor/internal/release"
 )
 
 var mastermindRequestID = regexp.MustCompile(`^[a-f0-9]{32}$`)

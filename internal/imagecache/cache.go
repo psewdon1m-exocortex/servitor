@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"updater/internal/config"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 const imageNamespace = "ghcr.io/psewdon1m-exocortex/"

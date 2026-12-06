@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"updater/internal/config"
-	"updater/internal/model"
+	"servitor/internal/config"
+	"servitor/internal/model"
 )
 
 type laboratoryRecoveryRunner struct {

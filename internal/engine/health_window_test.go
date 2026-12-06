@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func TestSaturnReadinessUsesComposeWindow(t *testing.T) {

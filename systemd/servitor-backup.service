@@ -1,0 +1,32 @@
+[Unit]
+Description=Exocortex Servitor backup worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=neptune
+Group=neptune-clients
+SupplementaryGroups=neptune updater
+RuntimeDirectory=neptune
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+StateDirectory=neptune
+StateDirectoryMode=0700
+CacheDirectory=neptune
+CacheDirectoryMode=0700
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/neptune
+WorkingDirectory=/etc/neptune
+EnvironmentFile=-/etc/neptune/neptune.env
+ExecStart=/usr/local/lib/servitor/servitor-backupd --contentRoot /etc/neptune
+Restart=on-failure
+RestartSec=10s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/neptune /run/neptune
+UMask=0007
+
+[Install]
+WantedBy=multi-user.target

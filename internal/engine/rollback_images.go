@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"updater/internal/config"
-	"updater/internal/model"
+	"servitor/internal/config"
+	"servitor/internal/model"
 )
 
 // ensureImageLocal completes before any live deployment or database mutation.

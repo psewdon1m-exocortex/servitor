@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"updater/internal/component"
-	"updater/internal/console"
-	"updater/internal/model"
+	"servitor/internal/component"
+	"servitor/internal/console"
+	"servitor/internal/model"
 )
 
 func (s Server) operatorGryphonBot(w http.ResponseWriter, action console.Action) {

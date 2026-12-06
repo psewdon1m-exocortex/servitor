@@ -172,6 +172,9 @@ if [ -f /usr/bin/updater ] && [ ! -L /usr/bin/updater ]; then
   install -m 0755 /usr/bin/updater /usr/local/lib/updater/updater
 fi
 ln -sfn /usr/local/lib/updater/updater /usr/bin/updater
+if [ ! -e /usr/bin/servitor ] && [ ! -L /usr/bin/servitor ]; then
+  ln -s /usr/local/lib/updater/updater /usr/bin/servitor
+fi
 candidate_version=$("$binary" version 2>/dev/null || true)
 restart_required=false
 [ -n "$candidate_version" ] || { echo "Bundled updater has no valid version." >&2; exit 4; }

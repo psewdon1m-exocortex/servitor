@@ -5,9 +5,9 @@ import (
 	"encoding/hex"
 	"sort"
 	"time"
-	"updater/internal/config"
-	"updater/internal/model"
-	"updater/internal/state"
+	"servitor/internal/config"
+	"servitor/internal/model"
+	"servitor/internal/state"
 )
 
 // ReconcileHostHelpers is called when the daemon starts and after new heads are

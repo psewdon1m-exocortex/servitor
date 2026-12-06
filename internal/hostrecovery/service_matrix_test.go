@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func hostRecoveryFixture(phase string) map[string]map[string][]byte {

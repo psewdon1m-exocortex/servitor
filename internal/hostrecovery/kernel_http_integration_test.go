@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 // The Kernel fixture uses its real app, persisted migration and HTTP Volt

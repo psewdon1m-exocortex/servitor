@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"updater/internal/model"
+	"servitor/internal/model"
 )
 
 var safeID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
@@ -52,27 +52,27 @@ type HeadConfig struct {
 
 func RuntimeFromEnv() Runtime {
 	return Runtime{
-		SocketPath:         value("UPDATER_SOCKET_PATH", "/run/exocortex/updater.sock"),
-		OperatorSocketPath: value("UPDATER_OPERATOR_SOCKET_PATH", "/run/exocortex-admin/updater.sock"),
-		StateDir:           value("UPDATER_STATE_DIR", "/var/lib/updater"),
-		RegistryPath:       value("UPDATER_HEADS_FILE", "/etc/exocortex/updater-heads.json"),
-		HostConfigPath:     value("UPDATER_HOST_CONFIG_FILE", "/etc/exocortex/updater-host.json"),
-		DryRun:             os.Getenv("UPDATER_DRY_RUN") == "true",
-		CommandTimeoutSec:  intValue("UPDATER_COMMAND_TIMEOUT_SEC", 300),
-		MaxRetainedJobs:    intValue("UPDATER_MAX_RETAINED_JOBS", 20),
-		RetentionDays:      intValue("UPDATER_RETENTION_DAYS", 30),
+		SocketPath:         value("SOCKET_PATH", "/run/exocortex/updater.sock"),
+		OperatorSocketPath: value("OPERATOR_SOCKET_PATH", "/run/exocortex-admin/updater.sock"),
+		StateDir:           value("STATE_DIR", "/var/lib/updater"),
+		RegistryPath:       value("HEADS_FILE", "/etc/exocortex/updater-heads.json"),
+		HostConfigPath:     value("HOST_CONFIG_FILE", "/etc/exocortex/updater-host.json"),
+		DryRun:             value("DRY_RUN", "false") == "true",
+		CommandTimeoutSec:  intValue("COMMAND_TIMEOUT_SEC", 300),
+		MaxRetainedJobs:    intValue("MAX_RETAINED_JOBS", 20),
+		RetentionDays:      intValue("RETENTION_DAYS", 30),
 	}
 }
 
-func value(key, fallback string) string {
-	if current := strings.TrimSpace(os.Getenv(key)); current != "" {
-		return current
+func value(suffix, defaultValue string) string {
+	if current, present := os.LookupEnv("SERVITOR_" + suffix); present {
+		return fallback(current, defaultValue)
 	}
-	return fallback
+	return fallback(os.Getenv("UPDATER_"+suffix), defaultValue)
 }
 
 func intValue(key string, fallback int) int {
-	parsed, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key)))
+	parsed, err := strconv.Atoi(value(key, ""))
 	if err != nil || parsed <= 0 {
 		return fallback
 	}
@@ -171,24 +171,30 @@ func LoadHead(runtime Runtime, headID string) (HeadConfig, error) {
 	if err != nil {
 		return HeadConfig{}, err
 	}
+	setting := func(suffix string) string {
+		if current, present := values["SERVITOR_"+suffix]; present {
+			return current
+		}
+		return values["UPDATER_"+suffix]
+	}
 	config := HeadConfig{
 		ID:                 headID,
 		EnvFile:            head.EnvFile,
-		Service:            fallback(values["UPDATER_SERVICE_ID"], headID),
+		Service:            fallback(setting("SERVICE_ID"), headID),
 		KernelURL:          values["KERNEL_URL"],
 		KernelServiceToken: values["KERNEL_SERVICE_TOKEN"],
-		KernelCachePath:    fallback(values["UPDATER_KERNEL_CACHE_PATH"], filepath.Join(runtime.StateDir, "register-"+headID+".json")),
-		ProjectDir:         values["UPDATER_COMPOSE_PROJECT_DIR"],
-		ComposeFile:        fallback(values["UPDATER_COMPOSE_FILE"], "compose.yaml"),
-		ComposeService:     values["UPDATER_COMPOSE_SERVICE"],
-		ContainerName:      values["UPDATER_CONTAINER_NAME"],
-		ImageVariable:      values["UPDATER_IMAGE_VARIABLE"],
-		VersionVariable:    values["UPDATER_VERSION_VARIABLE"],
-		LocalHealthURL:     values["UPDATER_LOCAL_HEALTH_URL"],
-		PublicHealthURL:    values["UPDATER_PUBLIC_HEALTH_URL"],
-		ControlToken:       values["UPDATER_CONTROL_TOKEN"],
-		RestoreURL:         values["UPDATER_RESTORE_URL"],
-		RestoreField:       fallback(values["UPDATER_RESTORE_FIELD"], "file"),
+		KernelCachePath:    fallback(setting("KERNEL_CACHE_PATH"), filepath.Join(runtime.StateDir, "register-"+headID+".json")),
+		ProjectDir:         setting("COMPOSE_PROJECT_DIR"),
+		ComposeFile:        fallback(setting("COMPOSE_FILE"), "compose.yaml"),
+		ComposeService:     setting("COMPOSE_SERVICE"),
+		ContainerName:      setting("CONTAINER_NAME"),
+		ImageVariable:      setting("IMAGE_VARIABLE"),
+		VersionVariable:    setting("VERSION_VARIABLE"),
+		LocalHealthURL:     setting("LOCAL_HEALTH_URL"),
+		PublicHealthURL:    setting("PUBLIC_HEALTH_URL"),
+		ControlToken:       setting("CONTROL_TOKEN"),
+		RestoreURL:         setting("RESTORE_URL"),
+		RestoreField:       fallback(setting("RESTORE_FIELD"), "file"),
 	}
 	if config.KernelURL == "" || config.KernelServiceToken == "" {
 		return HeadConfig{}, errors.New("head environment must define KERNEL_URL and KERNEL_SERVICE_TOKEN")

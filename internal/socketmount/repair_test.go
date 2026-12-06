@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func TestRepairLeavesCurrentBindMountRunning(t *testing.T) {

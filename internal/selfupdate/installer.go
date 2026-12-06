@@ -10,7 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"updater/internal/config"
+	"servitor/internal/config"
 )
 
 func unitMatchesRelease(installedPath, releasePath string) (bool, error) {

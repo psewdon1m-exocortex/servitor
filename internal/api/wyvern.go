@@ -9,10 +9,10 @@ import (
 	"net/http"
 	"os"
 	"time"
-	"updater/internal/component"
-	"updater/internal/config"
-	"updater/internal/console"
-	"updater/internal/model"
+	"servitor/internal/component"
+	"servitor/internal/config"
+	"servitor/internal/console"
+	"servitor/internal/model"
 )
 
 func (s Server) wyvernSocket() string {

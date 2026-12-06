@@ -15,6 +15,14 @@ type row struct {
 	raw    bool
 }
 
+func displayRepository(component console.Component) string {
+	repository := strings.TrimSuffix(strings.TrimSuffix(component.FallbackURL, "/"), ".git")
+	if component.ID == "updater" && repository == "https://github.com/psewdon1m-exocortex/updater" {
+		return "https://github.com/psewdon1m-exocortex/servitor"
+	}
+	return component.FallbackURL
+}
+
 func recoveryConfigured(snapshot console.Snapshot, service string) bool {
 	for _, configured := range snapshot.RecoveryServices {
 		if configured == service {
@@ -65,7 +73,7 @@ func (m Model) View() string {
 	if host == "" {
 		host = "local host"
 	}
-	header := " EXOCORTEX / UPDATER"
+	header := " EXOCORTEX / SERVITOR"
 	if m.windowOnly {
 		header = " EXOCORTEX / WINDOW"
 	}
@@ -183,7 +191,7 @@ func (m Model) rows() []row {
 		heading(title(component.ID))
 		add(component.Detail)
 		if component.FallbackURL != "" {
-			add("Fallback release repository: " + component.FallbackURL)
+			add("Fallback release repository: " + displayRepository(component))
 		} else {
 			add("Fallback release repository: not configured")
 		}
@@ -204,7 +212,7 @@ func (m Model) rows() []row {
 		add("Running version: " + version)
 		add(component.Detail)
 		if component.FallbackURL != "" {
-			add("Fallback release repository: " + component.FallbackURL)
+			add("Fallback release repository: " + displayRepository(component))
 		} else {
 			add("Fallback release repository: not configured")
 		}
@@ -258,13 +266,13 @@ func (m Model) rows() []row {
 			add("After registration, send the one-time /link command to this bot from its Telegram owner account.")
 		}
 		if m.choice == "connect-kernel" {
-			add("Uses Updater's host machine credential. Kernel grants it enrollment for this host instance.")
+			add("Uses Servitor's host machine credential. Kernel grants it enrollment for this host instance.")
 		}
 		if m.choice == "set-kernel" {
 			add("Enter a protected file path for an already authorized machine credential. The token is never shown or stored in this form.")
 		}
 		if m.choice == "recovery-configure" {
-			add("Create this service's setup code in Saturn Synchronization. Saturn is resolved from Updater's Kernel Register. Its permanent token stays in a separate root-only file.")
+			add("Create this service's setup code in Saturn Synchronization. Servitor resolves Saturn through Kernel Register. The service token stays in a separate root-only file.")
 		}
 		if m.choice == "recovery-export" {
 			add("Creates and publishes one independently encrypted service archive through Saturn Gateway. The encryption key is managed automatically. Export the recovery key once and keep it outside this host.")
@@ -297,7 +305,7 @@ func (m Model) rows() []row {
 		} else if m.pending.Recovery != nil {
 			add("Scope: shared host recovery")
 			if m.pending.Recovery.Service != "" {
-				add("Recovery service: " + m.pending.Recovery.Service)
+				add("Recovery service: " + title(m.pending.Recovery.Service))
 			}
 		} else if m.pending.Component == "window" {
 			add("Scope: paired development PC; all Window diagnostic sources")
@@ -396,7 +404,11 @@ func (m Model) rows() []row {
 				add("After confirmation, services can select this bot in Settings.")
 			}
 			if job.HeadID != "" && job.Component != "gryphon" {
-				add("Service: " + job.HeadID)
+				if job.Component == "updater" && job.HeadID == "updater" {
+					add("Service: Servitor")
+				} else {
+					add("Service: " + job.HeadID)
+				}
 			}
 			if job.Version != "" {
 				add("Version: " + job.Version)
@@ -442,6 +454,8 @@ func (m Model) rows() []row {
 			scope := job.HeadID
 			if scope == "" {
 				scope = "shared host"
+			} else if job.Component == "updater" && scope == "updater" {
+				scope = "Servitor"
 			}
 			selectRow(job.UpdatedAt.Local().Format("01-02 15:04")+"  "+job.State+"  "+scope, index == m.cursor)
 		}
@@ -477,23 +491,23 @@ func (m Model) rows() []row {
 			}
 		}
 		if m.windowOnly {
-			add("Run sudo /usr/bin/updater tui -window from the windowops SSH account. Esc closes this console.")
+			add("Open Window from the windowops SSH account. Esc closes this console.")
 			return rows
 		}
 		for _, line := range []string{
 			"Use Up/Down and Enter. Esc returns; Ctrl+C exits. Tab moves between form fields.",
 			"Refresh status observes local process state and the running API version. An active unit alone does not mean that its API is healthy.",
-			"If the operator API is offline: inspect sudo systemctl status updater.service. An older daemon may need the matching Updater release and systemd unit.",
-			"For component failures: inspect sudo systemctl status " + component.ID + ".service on this host. Review configuration without copying credentials into logs.",
-			"Host releases use Updater's own Kernel connection first, then this component's TUI fallback if Kernel is unavailable. Every installation verifies its signature.",
+			"If the operator API is offline, check the Servitor service status and verify that the console and daemon versions match.",
+			"For component failures: inspect sudo systemctl status " + strings.ToLower(title(component.ID)) + ".service on this host. Review configuration without copying credentials into logs.",
+			"Host releases use Servitor's own Kernel connection first, then this component's TUI fallback if Kernel is unavailable. Every installation verifies its signature.",
 			"Neptune: create a setup code in Saturn > Synchronization. Verify the loopback export URL for the selected service. Schedules remain in Saturn.",
 			"Gryphon: register a bot here, send its /link code once in Telegram, then select the paired bot in each service's Settings.",
 			"Wyvern: install a missing gateway, connect it using the host machine credential, manage Adapters and client grants, then select an allowed Adapter in each service's Settings.",
 			"Operation IDs survive console/SSH loss. Reopen operation history after reconnecting. Never assume a lost response means no operation started.",
 			"Recovery: configure only installed services with their individual Saturn setup codes. Each component creates and restores its own archive under backups/<service>; no operation requires or reads neighboring pipelines.",
-			"After Updater self-update, the console reconnects. Relaunch updater tui to use the new UI version. Host/daemon interruption follows existing recovery rules.",
+			"After Servitor self-update, the console reconnects. Relaunch servitor tui to use the new UI version. Host/daemon interruption follows existing recovery rules.",
 			"Termius: use an ordinary SSH terminal with a PTY. Resize or rotate the screen freely. Special fonts and mouse support are unnecessary.",
-			"Use updater tui --no-color for monochrome. Use updater tui --demo to explore synthetic data without privileges or service access.",
+			"Use servitor tui --no-color for monochrome. Use servitor tui --demo to explore synthetic data without privileges or service access.",
 		} {
 			add(line)
 			add("")

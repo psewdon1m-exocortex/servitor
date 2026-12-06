@@ -215,7 +215,7 @@ func (s Server) operatorSnapshot(ctx context.Context) console.Snapshot {
 			result.Components[index].FallbackURL = console.Text(hostConfig.ReleaseSource(componentID))
 		}
 	} else {
-		result.Notice = "Cannot read Updater host release-source configuration"
+		result.Notice = "Cannot read Servitor host release-source configuration"
 	}
 	registry, err := config.LoadRegistry(s.Runtime.RegistryPath)
 	if err != nil {
@@ -286,7 +286,7 @@ func operatorJob(job model.Job) console.Job {
 	summary := "Operation in progress"
 	switch job.State {
 	case "REQUESTED":
-		summary = "Accepted by Updater"
+		summary = "Accepted by Servitor"
 	case "INSTALLING":
 		summary = "Verifying release and installing"
 		if job.Service == "host-recovery-export" {

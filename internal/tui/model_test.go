@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -65,6 +66,73 @@ func TestWindowOnlyOperatorCannotNavigateOrSubmitOtherComponents(t *testing.T) {
 }
 func send(m Model, msg tea.Msg) Model     { next, _ := m.Update(msg); return next.(Model) }
 func key(m Model, kind tea.KeyType) Model { return send(m, tea.KeyMsg{Type: kind}) }
+
+func TestServitorBrandAcrossOperatorMenus(t *testing.T) {
+	m := loaded()
+	m.width, m.height = 120, 80
+	m.snapshot.Components[0].FallbackURL = "https://github.com/psewdon1m-exocortex/updater.git"
+	repository := "https://github.com/psewdon1m-exocortex/servitor"
+	for _, check := range []struct {
+		screen screen
+		want   string
+	}{
+		{services, "Servitor"},
+		{details, "Configure Servitor recovery storage"},
+		{help, "HELP / Servitor"},
+		{jobs, "Servitor / OPERATIONS"},
+		{result, "Servitor / RESULT"},
+	} {
+		m.screen = check.screen
+		view := m.View()
+		if !strings.Contains(view, "EXOCORTEX / SERVITOR") || !strings.Contains(view, check.want) ||
+			strings.Contains(strings.ToLower(view), "updater") {
+			t.Errorf("screen %v did not use the Servitor brand:\n%s", check.screen, view)
+		}
+		if (check.screen == services || check.screen == details) && !strings.Contains(view, repository) {
+			t.Errorf("screen %v did not display the canonical fallback repository", check.screen)
+		}
+	}
+	next, _ := m.choose("set-source")
+	edit := next.(Model)
+	if value := edit.fields[0].input.Value(); value != repository {
+		t.Errorf("repository form seed = %q, want %q", value, repository)
+	}
+	if m.snapshot.Components[0].FallbackURL != "https://github.com/psewdon1m-exocortex/updater.git" {
+		t.Fatal("displaying the official repository mutated the observed configuration")
+	}
+}
+
+func TestServitorRecoveryConfirmationPreservesWireContract(t *testing.T) {
+	for _, check := range []struct {
+		action, display, wire string
+	}{
+		{"recovery-export", "CREATE SERVITOR RECOVERY", "CREATE UPDATER RECOVERY"},
+		{"recovery-restore", "RESTORE SERVITOR", "RESTORE UPDATER"},
+		{"recovery-restore-legacy", "RESTORE SERVITOR", "RESTORE UPDATER"},
+	} {
+		m := loaded()
+		m.width, m.height = 120, 80
+		next, _ := m.choose(check.action)
+		m = next.(Model)
+		if !strings.Contains(m.View(), "Type "+check.display) {
+			t.Fatalf("%s does not show the new confirmation phrase", check.action)
+		}
+		if check.action != "recovery-export" {
+			m.fields[0].input.SetValue(filepath.Join(t.TempDir(), "archive.exorecovery"))
+		}
+		if check.action == "recovery-restore-legacy" {
+			m.fields[1].input.SetValue("fixture archive passphrase")
+		}
+		m.fields[len(m.fields)-1].input.SetValue(check.display)
+		m.cursor = len(m.fields)
+		m = key(m, tea.KeyEnter)
+		if m.screen != confirm || m.pending.Recovery.Confirmation != check.wire ||
+			m.pending.Component != "updater" || m.pending.Recovery.Service != "updater" ||
+			!strings.Contains(m.View(), "CONFIRM / Servitor") {
+			t.Fatalf("%s did not preserve the recovery contract: %s", check.action, m.notice)
+		}
+	}
+}
 
 func TestArrowsAndNoVimBindings(t *testing.T) {
 	m := loaded()

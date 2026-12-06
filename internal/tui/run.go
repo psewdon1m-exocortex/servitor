@@ -14,7 +14,7 @@ import (
 )
 
 func Run(arguments []string, socket string) error {
-	flags := flag.NewFlagSet("updater tui", flag.ContinueOnError)
+	flags := flag.NewFlagSet("servitor tui", flag.ContinueOnError)
 	demo := flags.Bool("demo", false, "Explore synthetic data without service access")
 	windowOnly := flags.Bool("window", false, "Open only Window operator controls")
 	noColor := flags.Bool("no-color", os.Getenv("NO_COLOR") != "", "Use monochrome rendering")
@@ -27,16 +27,16 @@ func Run(arguments []string, socket string) error {
 		return err
 	}
 	if flags.NArg() != 0 {
-		return errors.New("usage: updater tui [--demo] [--no-color] [-window] [--socket PATH]")
+		return errors.New("usage: servitor tui [--demo] [--no-color] [-window] [--socket PATH]")
 	}
 	if *windowOnly && *demo {
 		return errors.New("Window operator mode requires the live host")
 	}
 	if !*demo && os.Geteuid() != 0 {
-		return errors.New("run sudo updater tui for host administration, or updater tui --demo to preview")
+		return errors.New("run sudo servitor tui for host administration, or servitor tui --demo to preview")
 	}
 	if !term.IsTerminal(os.Stdin.Fd()) || !term.IsTerminal(os.Stdout.Fd()) || os.Getenv("TERM") == "dumb" {
-		return errors.New("TUI requires an interactive terminal. Open an SSH terminal (ssh -t) or use updater status/jobs")
+		return errors.New("TUI requires an interactive terminal. Open an SSH terminal (ssh -t) or use servitor status/jobs")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -56,6 +56,6 @@ func Run(arguments []string, socket string) error {
 	if err != nil && !errors.Is(err, tea.ErrProgramKilled) {
 		return fmt.Errorf("terminal console: %w", err)
 	}
-	_, _ = io.WriteString(os.Stdout, "Console closed. Accepted operations continue in Updater.\n")
+	_, _ = io.WriteString(os.Stdout, "Console closed. Accepted operations continue in Servitor.\n")
 	return nil
 }

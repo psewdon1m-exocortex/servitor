@@ -63,7 +63,7 @@ func (c *Client) request(ctx context.Context, method, path string, input, output
 	req.Header.Set("Content-Type", "application/json")
 	response, err := c.http.Do(req)
 	if err != nil {
-		return errors.New("Operator connection unavailable. Check updater.service and the installed version; reconnecting automatically")
+		return errors.New("Operator connection unavailable. Check the Servitor service and installed version; reconnecting automatically")
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 512*1024+1))

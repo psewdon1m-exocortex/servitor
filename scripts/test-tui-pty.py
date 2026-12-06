@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the real demo binary through a Linux PTY; no service mutations.
 
-Usage: python3 scripts/test-tui-pty.py /path/to/updater [--output DIRECTORY]
+Usage: python3 scripts/test-tui-pty.py /path/to/servitor [--output DIRECTORY]
 Only the Python standard library is required. Real Termius acceptance is separate.
 """
 import argparse
@@ -105,8 +105,10 @@ def main():
     checks = []
     terminal = Terminal(binary)
     try:
+        terminal.expect("EXOCORTEX / SERVITOR")
         terminal.expect("SERVICE APPLICATIONS")
         terminal.expect("CONNECTED")
+        terminal.expect("Servitor")
         terminal.send(b"\x1b[B\r")
         terminal.expect("Running version: 0.1.8")
         terminal.send(b"\x1b[B" * 8 + b"\r")

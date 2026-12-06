@@ -537,7 +537,7 @@ func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 		m.choice = action
 		m.pending = console.Action{Component: m.component().ID, Kind: action}
 		m.clearFields()
-		m.fields = []field{newField("Fallback HTTPS repository URL", m.component().FallbackURL, false, 512)}
+		m.fields = []field{newField("Fallback HTTPS repository URL", displayRepository(m.component()), false, 512)}
 		m.fields[0].input.Focus()
 		m.screen, m.cursor = form, 0
 		return m, textinput.Blink
@@ -572,7 +572,7 @@ func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 			}
 		case "recovery-export":
 			m.fields = []field{
-				newField("Type CREATE "+strings.ToUpper(service)+" RECOVERY", "", false, 40),
+				newField("Type "+recoveryConfirmation("recovery-export", title(service)), "", false, 40),
 			}
 		case "recovery-key-export":
 			m.fields = []field{newField("Absolute path for new recovery key file", "", false, 1024)}
@@ -580,7 +580,7 @@ func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 			m.fields = []field{
 				newField("Absolute .exorecovery file path", "", false, 1024),
 				newField("Recovery key file (empty: use this host key)", "", false, 1024),
-				newField("Type RESTORE "+strings.ToUpper(service), "", false, 32),
+				newField("Type "+recoveryConfirmation("recovery-restore", title(service)), "", false, 32),
 			}
 		}
 		if action == "recovery-restore-legacy" {
@@ -703,7 +703,7 @@ func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 		}
 	}
 	if len(m.headChoices) == 0 {
-		m.notice = "No eligible registered service. Check Updater host registration and configuration."
+		m.notice = "No eligible registered service. Check Servitor host registration and configuration."
 		return m, nil
 	}
 	m.screen = heads
@@ -823,7 +823,7 @@ func (m Model) updateForm(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.pending.Recovery.KeyPath = m.fields[0].input.Value()
 		}
 		if m.choice == "recovery-export" {
-			m.pending.Recovery.Confirmation = m.fields[0].input.Value()
+			m.pending.Recovery.Confirmation = recoveryWireConfirmation(m.pending, m.fields[0].input.Value())
 		}
 		if m.choice == "recovery-restore" || m.choice == "recovery-restore-legacy" {
 			m.pending.Recovery.ArchivePath = m.fields[0].input.Value()
@@ -832,7 +832,7 @@ func (m Model) updateForm(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 			} else {
 				m.pending.Recovery.KeyPath = m.fields[1].input.Value()
 			}
-			m.pending.Recovery.Confirmation = m.fields[2].input.Value()
+			m.pending.Recovery.Confirmation = recoveryWireConfirmation(m.pending, m.fields[2].input.Value())
 		}
 		if m.choice == "pair" {
 			m.pending.PublicKey = m.fields[0].input.Value()
@@ -967,10 +967,28 @@ func (m Model) visibleJobs() []console.Job {
 	return list
 }
 func title(value string) string {
+	if value == "updater" {
+		return "Servitor"
+	}
 	if value == "" {
 		return ""
 	}
 	return strings.ToUpper(value[:1]) + value[1:]
+}
+
+func recoveryConfirmation(kind, service string) string {
+	if kind == "recovery-export" {
+		return "CREATE " + strings.ToUpper(service) + " RECOVERY"
+	}
+	return "RESTORE " + strings.ToUpper(service)
+}
+
+func recoveryWireConfirmation(action console.Action, value string) string {
+	service := action.Recovery.Service
+	if value == recoveryConfirmation(action.Kind, title(service)) {
+		return recoveryConfirmation(action.Kind, service)
+	}
+	return value
 }
 
 // Demo never calls the OS/service adapters and uses synthetic values only.

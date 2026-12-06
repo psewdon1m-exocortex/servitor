@@ -29,14 +29,14 @@ func Resolve(runtime config.Runtime, component string) (Source, error) {
 	if err != nil {
 		return Source{}, err
 	}
-	reason := "Updater Kernel connection is not configured"
+	reason := "Servitor Kernel connection is not configured"
 	if cfg.KernelURL != "" && cfg.KernelTokenFile != "" {
 		token, err := config.HostKernelToken(cfg)
 		if err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
 				return Source{}, err
 			}
-			reason = "Updater Kernel machine token file is unavailable"
+			reason = "Servitor Kernel machine token file is unavailable"
 		} else {
 			cache := filepath.Join(runtime.StateDir, "register-host.json")
 			snapshot, err := kernel.LoadLive(cfg.KernelURL, token, cache, 5*time.Second, "repositories."+component+".url")
@@ -53,7 +53,7 @@ func Resolve(runtime config.Runtime, component string) (Source, error) {
 			if !errors.Is(err, kernel.ErrUnavailable) {
 				var denied kernel.ResolutionStatusError
 				if errors.As(err, &denied) && denied.StatusCode == http.StatusForbidden {
-					return Source{}, fmt.Errorf("%s release source denied by Kernel (HTTP 403): check that Updater's machine principal can read repositories.%s.url; the saved fallback is not used after an authorization denial", component, component)
+					return Source{}, fmt.Errorf("%s release source denied by Kernel (HTTP 403): check that Servitor's machine principal can read repositories.%s.url; the saved fallback is not used after an authorization denial", component, component)
 				}
 				return Source{}, err
 			}
@@ -62,7 +62,7 @@ func Resolve(runtime config.Runtime, component string) (Source, error) {
 	}
 	repository := cfg.ReleaseSource(component)
 	if repository == "" {
-		return Source{}, fmt.Errorf("%s release source is unavailable: %s; configure its HTTPS repository in updater tui", component, reason)
+		return Source{}, fmt.Errorf("%s release source is unavailable: %s; configure its HTTPS repository in servitor tui", component, reason)
 	}
 	if err := validateRepository(repository); err != nil {
 		return Source{}, err

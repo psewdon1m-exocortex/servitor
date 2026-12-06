@@ -95,7 +95,7 @@ Install one explicit immutable Updater release with Updater's own bootstrap
 (replace `X.Y.Z`):
 
 ```sh
-curl -fsSL https://github.com/psewdon1m-exocortex/updater/releases/download/updater-vX.Y.Z/bootstrap.sh | sudo sh
+curl -fsSL https://github.com/psewdon1m-exocortex/servitor/releases/download/updater-vX.Y.Z/bootstrap.sh | sudo sh
 sudo chmod 600 /etc/exocortex/updater/.env
 updater status
 ```

@@ -2,7 +2,7 @@
 set -eu
 umask 077
 
-repository="psewdon1m-exocortex/updater"
+repository="__UPDATER_BOOTSTRAP_REPOSITORY__"
 version="__UPDATER_BOOTSTRAP_RELEASE_VERSION__"
 embedded_public_key_b64="__UPDATER_BOOTSTRAP_PUBLIC_KEY_BASE64__"
 trust_file="${EXOCORTEX_RELEASE_TRUST_FILE:-/etc/exocortex/release-trust/updater.pem}"

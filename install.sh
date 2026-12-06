@@ -215,7 +215,7 @@ fi
 
 # The installer knows only its own repository. Keep it as the host-owned
 # fallback until the operator configures Updater's machine connection.
-/usr/bin/updater host seed-source updater https://github.com/psewdon1m-exocortex/updater
+/usr/bin/updater host seed-source updater https://github.com/psewdon1m-exocortex/servitor
 
 if [ "$restart_required" = true ]; then
   systemctl daemon-reload

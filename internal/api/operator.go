@@ -199,7 +199,7 @@ func (s Server) operatorSnapshot(ctx context.Context) console.Snapshot {
 			if token, err := config.HostKernelToken(hostConfig); err != nil {
 				result.KernelAccess = "machine credential unavailable"
 			} else if _, err := kernel.LoadLive(hostConfig.KernelURL, token, filepath.Join(s.Runtime.StateDir, "register-host.json"), 2*time.Second,
-				"repositories.updater.url", "repositories.neptune.url", "repositories.gryphon.url", "repositories.wyvern.url", "repositories.window.url"); err == nil {
+				kernel.ServitorRepositoryKey, "repositories.neptune.url", "repositories.gryphon.url", "repositories.wyvern.url", "repositories.window.url"); err == nil {
 				result.KernelAccess = "connected"
 			} else if errors.Is(err, kernel.ErrUnavailable) {
 				result.KernelAccess = "unreachable; fallback available"
@@ -208,7 +208,11 @@ func (s Server) operatorSnapshot(ctx context.Context) console.Snapshot {
 			}
 		}
 		for index := range result.Components {
-			result.Components[index].FallbackURL = console.Text(hostConfig.ReleaseSources[result.Components[index].ID])
+			componentID := result.Components[index].ID
+			if componentID == "updater" {
+				componentID = "servitor"
+			}
+			result.Components[index].FallbackURL = console.Text(hostConfig.ReleaseSource(componentID))
 		}
 	} else {
 		result.Notice = "Cannot read Updater host release-source configuration"

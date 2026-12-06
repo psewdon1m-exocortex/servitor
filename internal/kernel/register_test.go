@@ -31,6 +31,88 @@ func TestLoadLiveDistinguishesUnavailableKernelFromRejectedCredentials(t *testin
 	}
 }
 
+func TestLoadLiveSelectsServitorRepositoryBeforeLegacyReference(t *testing.T) {
+	const ref = "volt://3518462b-bb66-459a-a1ab-c38a837740ab/4"
+	const repository = "https://github.com/example/servitor"
+	const credential = "same-scoped-machine-token"
+	for _, test := range []struct {
+		name           string
+		canonical      bool
+		legacy         bool
+		denyResolution bool
+		wantKey        string
+	}{
+		{name: "legacy only", legacy: true, wantKey: legacyUpdaterRepositoryKey},
+		{name: "canonical only", canonical: true, wantKey: ServitorRepositoryKey},
+		{name: "both", canonical: true, legacy: true, wantKey: ServitorRepositoryKey},
+		{name: "canonical denied", canonical: true, legacy: true, denyResolution: true, wantKey: ServitorRepositoryKey},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			repositories := map[string]any{}
+			if test.canonical {
+				repositories["servitor"] = map[string]string{"url": ref}
+			}
+			if test.legacy {
+				repositories["updater"] = map[string]string{"url": ref}
+			}
+			values := map[string]any{"repositories": repositories}
+			encoded, _ := json.Marshal(map[string]any{"values": values})
+			checksum := sha256.Sum256(encoded)
+			requests := make(chan []string, 4)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("Authorization") != "Bearer "+credential {
+					t.Error("Kernel request did not use the existing scoped credential")
+					w.WriteHeader(http.StatusUnauthorized)
+					return
+				}
+				if r.Method == http.MethodGet {
+					json.NewEncoder(w).Encode(Snapshot{Schema: "exocortex.register.snapshot.v1", Revision: "r1", Checksum: "sha256:" + hex.EncodeToString(checksum[:]), Values: values})
+					return
+				}
+				var payload struct{ Keys []string }
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				requests <- payload.Keys
+				if test.denyResolution {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				json.NewEncoder(w).Encode(map[string]any{
+					"schema": "exocortex.register.resolution.v1",
+					"values": map[string]any{test.wantKey: map[string]string{"value": repository}},
+				})
+			}))
+			defer server.Close()
+
+			snapshot, err := LoadLive(server.URL, credential, filepath.Join(t.TempDir(), "register.json"), time.Second, ServitorRepositoryKey)
+			if test.denyResolution {
+				var denied ResolutionStatusError
+				if !errors.As(err, &denied) || denied.StatusCode != http.StatusForbidden {
+					t.Fatalf("expected canonical denial to stop resolution, got %v", err)
+				}
+			} else {
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := String(snapshot, ServitorRepositoryKey)
+				if err != nil || got != repository {
+					t.Fatalf("canonical source = %q, %v", got, err)
+				}
+			}
+			if len(requests) != 1 {
+				t.Fatalf("expected one scoped resolution, got %d", len(requests))
+			}
+			keys := <-requests
+			if len(keys) != 1 || keys[0] != test.wantKey {
+				t.Fatalf("resolved %v, want [%s]", keys, test.wantKey)
+			}
+		})
+	}
+}
+
 func TestLoadResolvesOnlyUpdaterMetadataWithLargeRegister(t *testing.T) {
 	ref := "volt://3518462b-bb66-459a-a1ab-c38a837740ab/4"
 	private := map[string]interface{}{}

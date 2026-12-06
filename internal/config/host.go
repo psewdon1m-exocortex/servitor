@@ -37,6 +37,14 @@ type HostConfig struct {
 	RecoverySlugs      map[string]string `json:"recovery_slugs,omitempty"`
 }
 
+func (cfg HostConfig) ReleaseSource(component string) string {
+	repository := cfg.ReleaseSources[component]
+	if repository == "" && component == "servitor" {
+		return cfg.ReleaseSources["updater"]
+	}
+	return repository
+}
+
 func HostConfigFile(runtime Runtime) string {
 	if runtime.HostConfigPath != "" {
 		return runtime.HostConfigPath

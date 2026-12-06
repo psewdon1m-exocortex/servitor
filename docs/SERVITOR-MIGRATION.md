@@ -13,3 +13,10 @@ The installer and release qualification must exercise an existing host image wit
 The canonical payload uses `servitor-<version>-<platform>.tar.gz`, the `servitor` CLI and the two Servitor units. The legacy qualified release path remains available for the bridge. Publish and qualify the signed transition before renaming the GitHub repository or changing consumer pins. Switch application installers and deployment manifests together with the new bootstrap. Verify both old pinned inputs and newly published artifacts through the repository rename. Existing Windows Neptune uses its own release repository and update contract.
 
 The host test matrix includes Linux amd64 and arm64. Kernel Register names are switched separately by the operator. Keep the existing keys and access grants usable until the installed bridge can resolve the newly configured source. Existing reports, signed manifests and historic recovery archives preserve their original identities.
+
+Servitor 0.6.18 is the first bridge for installed Updater clients and uses
+`repositories.updater.url`. Servitor self-update can use the new
+`repositories.servitor.url` after upgrading to a build with Register alias
+support and deploying the corresponding Kernel machine policy. Hosts running
+0.6.18 and older consumers still need the legacy reference. The existing
+machine token, Saturn registration and backup state are reused throughout.

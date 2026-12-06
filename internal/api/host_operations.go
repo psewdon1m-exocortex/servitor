@@ -112,6 +112,9 @@ func (s Server) operatorSetSource(w http.ResponseWriter, action console.Action) 
 		host.ReleaseSources = map[string]string{}
 	}
 	host.ReleaseSources[action.Component] = action.RepositoryURL
+	if action.Component == "updater" {
+		host.ReleaseSources["servitor"] = action.RepositoryURL
+	}
 	if err := config.SaveHost(s.Runtime, host); err != nil {
 		writeError(w, 500, err)
 		return

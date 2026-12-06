@@ -60,7 +60,7 @@ func Resolve(runtime config.Runtime, component string) (Source, error) {
 			reason = err.Error()
 		}
 	}
-	repository := cfg.ReleaseSources[component]
+	repository := cfg.ReleaseSource(component)
 	if repository == "" {
 		return Source{}, fmt.Errorf("%s release source is unavailable: %s; configure its HTTPS repository in updater tui", component, reason)
 	}

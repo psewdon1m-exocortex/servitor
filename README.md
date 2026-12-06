@@ -4,7 +4,7 @@ Servitor combines the Exocortex host lifecycle service and the Linux backup work
 
 > Documentation authority: the workspace-wide [Part 00](https://github.com/psewdon1m-exocortex/general/blob/main/PART_00_SYSTEM_UNIFICATION_SPECIFICATION.md)
 > and its applicable Parts are normative. This repository documents
-> Updater-specific details only; a conflict is corrected here and a material
+> Servitor-specific details only; a conflict is corrected here and a material
 > implementation difference follows the Part 00 divergence protocol.
 
 ## Required pre-push gate
@@ -28,10 +28,10 @@ failed, unknown or unsupported `N/A` evidence blocks publication. This is a
 normative release requirement; until the repository workflow generates and
 enforces that report, the release pipeline remains an implementation gap.
 
-`updater` is a local host tool for applying verified releases of Exocortex head
-services and shared host agents. One daemon serves every registered head on the
-host. Root operators install, check and update Updater, Neptune, Gryphon and
-Wyvern through `sudo updater tui`. A narrow Neptune remote bridge still handles
+Servitor applies verified releases of Exocortex head services and shared host
+agents. One daemon serves every registered head on the host. Root operators
+manage those components through `sudo servitor tui`. Existing installations
+can use the compatible `sudo updater tui` command. A narrow Neptune remote bridge still handles
 commands accepted before the service-facing update controls were removed; new
 release operations originate in the host TUI.
 
@@ -86,8 +86,10 @@ image and installed-version keys. Updater changes them in one atomic `.env`
 rewrite and restores both values during rollback, so release discovery never
 reports a successfully installed release as still pending.
 
-`repositories.updater.url` is used by UI discovery, exact-version self-update
-and the equivalent `updater update` command.
+Self-update reads `repositories.servitor.url` when available. The existing
+`repositories.updater.url` still works until the operator configures the new
+reference. Deploy the corresponding Kernel machine-policy change before
+switching the Register.
 
 ## Installation
 

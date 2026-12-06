@@ -21,6 +21,9 @@ import (
 var voltReference = regexp.MustCompile(`(?i)^volt://[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-5]$`)
 var ErrUnavailable = errors.New("Kernel connection unavailable")
 
+const ServitorRepositoryKey = "repositories.servitor.url"
+const legacyUpdaterRepositoryKey = "repositories.updater.url"
+
 type ResolutionStatusError struct{ StatusCode int }
 
 func (e ResolutionStatusError) Error() string {
@@ -147,6 +150,12 @@ func resolveSnapshot(kernelURL, token string, snapshot Snapshot, client *http.Cl
 	for _, key := range wanted {
 		selected[key] = true
 	}
+	legacyExplicitlyRequested := selected[legacyUpdaterRepositoryKey]
+	_, hasServitorReference := references[ServitorRepositoryKey]
+	useLegacyServitorReference := selected[ServitorRepositoryKey] && !hasServitorReference
+	if useLegacyServitorReference {
+		selected[legacyUpdaterRepositoryKey] = true
+	}
 	for key := range references {
 		if len(wanted) > 0 && selected[key] || len(wanted) == 0 && updaterMetadataKey(key) {
 			keys = append(keys, key)
@@ -180,6 +189,12 @@ func resolveSnapshot(kernelURL, token string, snapshot Snapshot, client *http.Cl
 			item, ok := resolved.Values[key]
 			if !ok {
 				return Snapshot{}, fmt.Errorf("Kernel omitted Register key %s", key)
+			}
+			if useLegacyServitorReference && key == legacyUpdaterRepositoryKey {
+				setDotted(snapshot.Values, ServitorRepositoryKey, item.Value)
+				if !legacyExplicitlyRequested {
+					continue
+				}
 			}
 			setDotted(snapshot.Values, key, item.Value)
 		}

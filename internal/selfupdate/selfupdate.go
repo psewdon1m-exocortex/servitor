@@ -53,8 +53,10 @@ var versionPattern = regexp.MustCompile(`^updater-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0
 func Run(runtime config.Runtime, headID string) error { return RunVersion(runtime, headID, "") }
 
 func RunVersion(runtime config.Runtime, headID, requestedVersion string) error {
-	source, err := hostrelease.Resolve(runtime, "updater")
-	if err != nil { return err }
+	source, err := hostrelease.Resolve(runtime, "servitor")
+	if err != nil {
+		return err
+	}
 	return applyVersion(runtime, source.Repository, config.HeadConfig{}, requestedVersion)
 }
 
@@ -65,11 +67,11 @@ func apply(runtime config.Runtime, repositoryURL string, head config.HeadConfig)
 func applyVersion(runtime config.Runtime, repositoryURL string, head config.HeadConfig, requestedVersion string) error {
 	parsed, err := url.Parse(repositoryURL)
 	if err != nil || parsed.Scheme != "https" || strings.ToLower(parsed.Hostname()) != "github.com" {
-		return errors.New("repositories.updater.url must identify an HTTPS GitHub repository")
+		return errors.New("the Servitor release source must identify an HTTPS GitHub repository")
 	}
 	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
 	if len(parts) != 2 {
-		return errors.New("repositories.updater.url must identify owner and repository")
+		return errors.New("the Servitor release source must identify owner and repository")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(runtime.CommandTimeoutSec)*time.Second)
 	defer cancel()

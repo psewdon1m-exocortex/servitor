@@ -22,6 +22,28 @@ func TestWindowExactBootstrapRequiresSeededSource(t *testing.T) {
 	}
 }
 
+func TestServitorUsesExistingHostFallback(t *testing.T) {
+	runtime := config.Runtime{HostConfigPath: filepath.Join(t.TempDir(), "host.json")}
+	legacy := "https://github.com/example/updater"
+	canonical := "https://github.com/example/servitor"
+	cfg := config.HostConfig{ReleaseSources: map[string]string{"updater": legacy}}
+	if err := config.SaveHost(runtime, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolve(runtime, "servitor")
+	if err != nil || got.Repository != legacy || got.Origin != "tui-fallback" {
+		t.Fatalf("Servitor did not use the configured Updater fallback: %+v, %v", got, err)
+	}
+	cfg.ReleaseSources["servitor"] = canonical
+	if err := config.SaveHost(runtime, cfg); err != nil {
+		t.Fatal(err)
+	}
+	got, err = Resolve(runtime, "servitor")
+	if err != nil || got.Repository != canonical || got.Origin != "tui-fallback" {
+		t.Fatalf("Servitor did not prefer its configured fallback: %+v, %v", got, err)
+	}
+}
+
 func TestHostSourceFallsBackOnlyWhenKernelConnectionIsUnavailable(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("requires a root-owned Kernel machine token")

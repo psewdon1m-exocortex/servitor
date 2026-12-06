@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -147,8 +150,105 @@ func TestOperatorReleaseCheckReportsSourceFailure(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "http://updater.local/v1/check", strings.NewReader(`{"component":"updater"}`))
 	response := httptest.NewRecorder()
 	s.operatorHandler().ServeHTTP(response, request)
-	if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "updater release source is unavailable") {
+	if response.Code != http.StatusBadGateway || !strings.Contains(response.Body.String(), "servitor release source is unavailable") {
 		t.Fatalf("operator lost the actionable release-source error: %d %s", response.Code, response.Body.String())
+	}
+}
+
+type operatorReleaseTransport func(*http.Request) (*http.Response, error)
+
+func (transport operatorReleaseTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
+
+func TestOperatorServitorCheckUsesCanonicalRegisterSource(t *testing.T) {
+	const canonicalKey = "repositories.servitor.url"
+	const legacyKey = "repositories.updater.url"
+	const ref = "volt://3518462b-bb66-459a-a1ab-c38a837740ab/4"
+	const credential = "fixture-existing-machine-token"
+	for _, tc := range []struct {
+		name, key, repo string
+		canonical       bool
+		denied          bool
+	}{
+		{"prefer canonical", canonicalKey, "servitor", true, false},
+		{"legacy when canonical is missing", legacyKey, "legacy-source", false, false},
+		{"canonical denial stops discovery", canonicalKey, "servitor", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := operatorFixture(t)
+			s.Version = "0.6.20"
+			tokenPath := filepath.Join(s.Runtime.StateDir, "machine.token")
+			if err := os.WriteFile(tokenPath, []byte(credential), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := config.SaveHost(s.Runtime, config.HostConfig{
+				KernelURL: "https://kernel.invalid", KernelTokenFile: tokenPath,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			repositories := map[string]any{"updater": map[string]string{"url": ref}}
+			if tc.canonical {
+				repositories["servitor"] = map[string]string{"url": ref}
+			}
+			values := map[string]any{"repositories": repositories}
+			digestInput, _ := json.Marshal(map[string]any{"values": values})
+			snapshot, _ := json.Marshal(map[string]any{
+				"schema": "exocortex.register.snapshot.v1", "revision": "r1", "values": values,
+				"checksum": fmt.Sprintf("sha256:%x", sha256.Sum256(digestInput)),
+			})
+			var resolvedKeys []string
+			var githubCalls int
+			previous := http.DefaultTransport
+			t.Cleanup(func() { http.DefaultTransport = previous })
+			http.DefaultTransport = operatorReleaseTransport(func(request *http.Request) (*http.Response, error) {
+				status, body := http.StatusOK, ""
+				switch request.URL.String() {
+				case "https://kernel.invalid/api/v1/register/snapshot":
+					body = string(snapshot)
+				case "https://kernel.invalid/api/v1/register/resolve":
+					if request.Header.Get("Authorization") != "Bearer "+credential {
+						t.Error("release check did not use the existing machine credential")
+					}
+					var payload struct{ Keys []string }
+					if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+						return nil, err
+					}
+					resolvedKeys = append(resolvedKeys, payload.Keys...)
+					if tc.denied {
+						status = http.StatusForbidden
+					} else {
+						body = fmt.Sprintf(`{"schema":"exocortex.register.resolution.v1","values":{%q:{"value":"https://github.com/example/%s"}}}`, tc.key, tc.repo)
+					}
+				case "https://api.github.com/repos/example/" + tc.repo + "/releases?per_page=100":
+					githubCalls++
+					body = `[{"tag_name":"updater-v0.6.21"}]`
+				default:
+					return nil, fmt.Errorf("unexpected release-check request: %s", request.URL)
+				}
+				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
+			})
+
+			response := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "http://updater.local/v1/check", strings.NewReader(`{"component":"updater"}`))
+			s.operatorHandler().ServeHTTP(response, request)
+			if len(resolvedKeys) != 1 || resolvedKeys[0] != tc.key {
+				t.Fatalf("resolved %v, want [%s]", resolvedKeys, tc.key)
+			}
+			if tc.denied {
+				if response.Code != http.StatusBadGateway || githubCalls != 0 ||
+					!strings.Contains(response.Body.String(), canonicalKey) || !strings.Contains(response.Body.String(), "HTTP 403") {
+					t.Fatalf("canonical denial did not stop discovery: %d %s", response.Code, response.Body.String())
+				}
+				return
+			}
+			var candidate console.Candidate
+			if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &candidate) != nil ||
+				candidate.Component != "updater" || candidate.Available != "0.6.21" ||
+				!candidate.UpdateAvailable || candidate.SourceOrigin != "kernel" || githubCalls != 1 {
+				t.Fatalf("legacy-compatible release discovery failed: %d %s", response.Code, response.Body.String())
+			}
+		})
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"time"
+
 	"servitor/internal/component"
 	"servitor/internal/config"
 	"servitor/internal/hostrelease"
@@ -17,7 +18,11 @@ import (
 func (s Server) candidate(headID, kind string) (release.Candidate, error) {
 	if kind == "updater" || kind == "neptune" || kind == "gryphon" || kind == "wyvern" || kind == "window" {
 		current := s.Version
-		if kind != "updater" {
+		sourceKind := kind
+		if kind == "updater" {
+			// Only the repository lookup uses the new name; the protocol and release tags use updater.
+			sourceKind = "servitor"
+		} else {
 			var err error
 			if kind == "window" {
 				current, err = component.WindowDiskVersion()
@@ -28,7 +33,7 @@ func (s Server) candidate(headID, kind string) (release.Candidate, error) {
 				return release.Candidate{}, err
 			}
 		}
-		source, err := hostrelease.Resolve(s.Runtime, kind)
+		source, err := hostrelease.Resolve(s.Runtime, sourceKind)
 		if err != nil {
 			return release.Candidate{}, err
 		}

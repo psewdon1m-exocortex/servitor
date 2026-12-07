@@ -5,7 +5,7 @@
 The operator requested an Updater-bundled, arrow-key console for Updater,
 Neptune and Gryphon, later extended by the accepted Wyvern integration plan. The console
 runs on the Linux host over an ordinary SSH PTY, including Termius. It ships in
-the existing binary and release, as `sudo updater tui`. `updater tui --demo`
+the existing binary and release, as `sudo servitor tui`. `servitor tui --demo`
 uses synthetic data and never contacts a service or changes the host.
 
 This implements the terminal profile authorized in the September 19, 2026
@@ -170,7 +170,7 @@ instructions remain available when the operator API is unavailable.
 1. In Saturn **Synchronization → Add pipeline**, choose the exact installed host
    service and create its identity. Repeat only for the other services actually
    present on this server, using the same stable Server ID when appropriate.
-2. In `sudo updater tui`, open that component and choose **Configure … recovery
+2. In `sudo servitor tui`, open that component and choose **Configure … recovery
    storage**. Enter the component's setup code; Saturn's origin is resolved from Updater's Kernel Register. Updater
    verifies its namespace and stores its token in an independent mode-`0600` file.
 3. Export the generated key with **Export recovery key to private file**, and keep the 0600 file outside this host. Choose **Create … recovery archive** and type the displayed service-specific confirmation. No password is entered. The
@@ -210,7 +210,7 @@ python3 scripts/test-tui-pty.py /tmp/servitor --output /tmp/servitor-tui-check
 
 Demo mode needs no root privileges or running services. To administer the host,
 install the matching daemon binary and systemd unit through the existing
-Updater release path, open an SSH PTY, and run `sudo updater tui`. The daemon
+Servitor release path, open an SSH PTY, and run `sudo servitor tui`. The daemon
 provides the private socket; starting the UI alone does not upgrade an older
 daemon. Add `--no-color` for monochrome rendering.
 

@@ -121,7 +121,7 @@ func (s Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, job)
 	})
 	mux.HandleFunc("POST /v1/components/neptune-linux/update", func(w http.ResponseWriter, request *http.Request) {
-		writeError(w, http.StatusForbidden, errors.New("Update Neptune with sudo updater tui"))
+		writeError(w, http.StatusForbidden, errors.New("Update the backup worker through the Servitor release"))
 	})
 	registerBackupRoute(mux, http.MethodPost, "/initialize", func(w http.ResponseWriter, request *http.Request) {
 		request.Body = http.MaxBytesReader(w, request.Body, 64*1024)
@@ -211,7 +211,7 @@ func (s Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"updated": true, "version": payload.Version})
 	})
 	mux.HandleFunc("POST /v1/components/neptune-linux/check", func(w http.ResponseWriter, request *http.Request) {
-		writeError(w, http.StatusForbidden, errors.New("Check Neptune releases with sudo updater tui"))
+		writeError(w, http.StatusForbidden, errors.New("Check backup worker updates with sudo servitor tui"))
 	})
 	mux.HandleFunc("POST /v1/components/gryphon-linux/update", func(w http.ResponseWriter, request *http.Request) {
 		writeError(w, http.StatusForbidden, errors.New("Update the shared Gryphon gateway with updater tui"))

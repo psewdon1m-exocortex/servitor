@@ -25,7 +25,7 @@ install -d "$stage/servitor/systemd"
 )
 (
   cd "$root/backup"
-  CI=true dotnet publish src/Neptune.Linux/Neptune.Linux.csproj -c Release -r "$runtime" \
+  CI=true dotnet publish src/Servitor.Backup.Worker/Servitor.Backup.Worker.csproj -c Release -r "$runtime" \
     --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:ArtifactsPath="$stage/obj" -o "$stage/worker"
 )
 install -m 0755 "$stage/worker/servitor-backupd" "$stage/servitor/servitor-backupd"

@@ -4,7 +4,7 @@ Source code for the project runtime in [servitor](../../README.md).
 
 ## Contents
 
-- [Neptune.Core](./Neptune.Core)
-- [Neptune.Linux](./Neptune.Linux)
+- [Servitor.Backup.Core](./Servitor.Backup.Core)
+- [Servitor.Backup.Worker](./Servitor.Backup.Worker)
 
 [Project documentation](../../docs/README.md)

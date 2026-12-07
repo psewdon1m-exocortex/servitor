@@ -42,7 +42,7 @@ func (s Server) componentUpdates(mux *http.ServeMux) {
 			return
 		}
 		if (kind == "updater" || kind == "neptune" || kind == "gryphon" || kind == "wyvern" || kind == "window") && !hostOperator {
-			writeError(w, 403, errors.New("Update shared host components with sudo updater tui"))
+			writeError(w, 403, errors.New("Update shared host components with sudo servitor tui"))
 			return
 		}
 		if !hostOperator {

@@ -92,7 +92,7 @@ func (s Server) protocol(mux *http.ServeMux) {
 			return
 		}
 		if input.Component == "updater" || input.Component == "neptune" || input.Component == "gryphon" || input.Component == "wyvern" || input.Component == "window" {
-			writeError(w, 403, errors.New("Check shared host component releases with sudo updater tui"))
+			writeError(w, 403, errors.New("Check shared host component releases with sudo servitor tui"))
 			return
 		}
 		if err := s.authorize(r, input.HeadID); err != nil {

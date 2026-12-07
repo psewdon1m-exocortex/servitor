@@ -46,7 +46,7 @@ the diagnostic grant. Window's own Revoke action closes that grant.
 
 1. Saturn Synchronization: choose `Window recovery`, enter the host name, create
    its one-time setup code. Storage is `backups/window/<host>/...`.
-2. Root SSH session: `sudo updater tui` → Window → Configure recovery storage.
+2. Root SSH session: `sudo servitor tui` → Window → Configure recovery storage.
    Saturn discovery uses Updater's own Kernel machine connection and the existing
    fail-closed discovery/fallback rules.
 3. Export Window's independent 256-bit recovery key to a new private file, then

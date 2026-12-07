@@ -4,6 +4,6 @@
     <AssemblyName>servitor-backupd</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Neptune.Core/Neptune.Core.csproj" />
+    <ProjectReference Include="../Servitor.Backup.Core/Servitor.Backup.Core.csproj" />
   </ItemGroup>
 </Project>

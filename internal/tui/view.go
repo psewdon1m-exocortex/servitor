@@ -175,12 +175,7 @@ func (m Model) rows() []row {
 		add("Manage the applications on this host.")
 		add("")
 		for index, kind := range componentNames {
-			item := console.Component{ID: kind, Health: "waiting"}
-			for _, current := range m.snapshot.Components {
-				if current.ID == kind {
-					item = current
-				}
-			}
+			item := m.observedComponent(kind)
 			label := fmt.Sprintf("%-9s  %s", title(kind), item.Health)
 			if m.width >= 65 && item.Version != "" {
 				label += "  v" + item.Version
@@ -203,7 +198,11 @@ func (m Model) rows() []row {
 			add(m.errorText)
 		}
 	case details:
-		heading(title(component.ID))
+		if m.backupDetails {
+			heading("Servitor / " + title(component.ID))
+		} else {
+			heading(title(component.ID))
+		}
 		version := component.Version
 		if version == "" {
 			version = "unknown"
@@ -211,7 +210,9 @@ func (m Model) rows() []row {
 		add("Process: " + component.Process + " | API: " + component.Health)
 		add("Running version: " + version)
 		add(component.Detail)
-		if component.FallbackURL != "" {
+		if m.backupDetails && component.ManagedByServitor {
+			add("Worker updates are delivered through Servitor.")
+		} else if component.FallbackURL != "" {
 			add("Fallback release repository: " + displayRepository(component))
 		} else {
 			add("Fallback release repository: not configured")
@@ -500,7 +501,7 @@ func (m Model) rows() []row {
 			"If the operator API is offline, check the Servitor service status and verify that the console and daemon versions match.",
 			"For component failures: inspect sudo systemctl status " + strings.ToLower(title(component.ID)) + ".service on this host. Review configuration without copying credentials into logs.",
 			"Host releases use Servitor's own Kernel connection first, then this component's TUI fallback if Kernel is unavailable. Every installation verifies its signature.",
-			"Neptune: create a setup code in Saturn > Synchronization. Verify the loopback export URL for the selected service. Schedules remain in Saturn.",
+			"Backup worker: create a setup code in Saturn > Synchronization. Verify the loopback export URL for the selected service. Schedules remain in Saturn.",
 			"Gryphon: register a bot here, send its /link code once in Telegram, then select the paired bot in each service's Settings.",
 			"Wyvern: install a missing gateway, connect it using the host machine credential, manage Adapters and client grants, then select an allowed Adapter in each service's Settings.",
 			"Operation IDs survive console/SSH loss. Reopen operation history after reconnecting. Never assume a lost response means no operation started.",
@@ -537,7 +538,7 @@ func actionLabel(kind string) string {
 	case "install":
 		return "Install helper"
 	case "enroll":
-		return "Initialize Neptune"
+		return "Initialize backup project"
 	case "connect-bot":
 		return "Connect bot"
 	case "update":

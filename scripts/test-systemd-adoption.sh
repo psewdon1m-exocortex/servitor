@@ -109,7 +109,7 @@ health() {
 }
 project_status() {
   curl -fsS --unix-socket /run/neptune/neptuned.sock \
-    -H "X-Neptune-Token: $(cat /etc/neptune/control.token)" http://localhost/v1/projects/kernel/status
+    -H "X-Neptune-Token: $(cat /etc/neptune/control.token)" "http://localhost/v1/projects/${1:-kernel}/status"
 }
 pid() { systemctl show "$1" --property MainPID --value; }
 
@@ -143,3 +143,23 @@ project_status >"$temp/rolled-back.json"
 cmp "$temp/before.json" "$temp/rolled-back.json"
 sha256sum -c "$temp/state.sha256"
 printf 'Systemd adoption, repeat, restart and rollback passed (PIDs %s %s %s %s)\n' "$before" "$adopted" "$restarted" "$restored"
+
+"$temp/servitor" backup adopt
+mv /usr/local/lib/neptune/neptuned "$temp/retired-neptuned"
+systemctl restart servitor-backup.service
+health
+sha256sum -c "$temp/state.sha256"
+sed 's/^NEPTUNE_SATURN_SLUG=.*/NEPTUNE_SATURN_SLUG=new-saturn-project/' "$temp/project.env" \
+  >"$temp/new-project.env"
+install -m 0640 -o root -g neptune "$temp/new-project.env" /etc/neptune/new-project.env
+worker=$(pid servitor-backup.service)
+runuser -u neptune -g neptune -G neptune-clients -- env HOME=/var/lib/neptune \
+  DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/neptune \
+  /usr/local/lib/servitor/servitor-backupd register-project new-project /etc/neptune/new-project.env
+project_status new-project >"$temp/new-status.json"
+project_status >"$temp/existing-status.json"
+cmp "$temp/before.json" "$temp/existing-status.json"
+health
+[[ $worker -gt 1 && $worker == "$(pid servitor-backup.service)" ]]
+tail -n +2 "$temp/state.sha256" | sha256sum -c -
+echo 'Existing project and identity preserved, and new project registered without the legacy executable'

@@ -18,12 +18,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	releasesemver "servitor/internal/release"
+	"servitor/internal/releaseauth"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
-	releasesemver "servitor/internal/release"
-	"servitor/internal/releaseauth"
 
 	"servitor/internal/config"
 	"servitor/internal/hostrelease"
@@ -80,7 +80,7 @@ func latestQualifiedReleaseVersion(releases []githubRelease, prefix string) stri
 }
 
 func CheckNeptune(runtimeConfig config.Runtime, headID, currentVersion string) (NeptuneReleaseCheck, error) {
-	if servitorManagesBackup() {
+	if config.ServitorManagesBackup() {
 		return NeptuneReleaseCheck{}, errors.New("check Servitor releases to update the host backup worker")
 	}
 	if !neptuneVersion.MatchString(strings.TrimSuffix(currentVersion, "-dev")) && !neptuneVersion.MatchString(currentVersion) {
@@ -118,7 +118,7 @@ func CheckNeptune(runtimeConfig config.Runtime, headID, currentVersion string) (
 }
 
 func InstallLatestNeptune(runtimeConfig config.Runtime, headID string) (string, error) {
-	if servitorManagesBackup() {
+	if config.ServitorManagesBackup() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		output, err := exec.CommandContext(ctx, servitorBackupBinary, "version").Output()
@@ -203,7 +203,7 @@ func compareVersion(left, right string) int {
 }
 
 func UpdateNeptune(runtimeConfig config.Runtime, headID, version string) error {
-	if servitorManagesBackup() {
+	if config.ServitorManagesBackup() {
 		return errors.New("update Servitor to update the host backup worker")
 	}
 	if !releasesemver.Stable(version) {
@@ -312,7 +312,7 @@ func UpdateNeptune(runtimeConfig config.Runtime, headID, version string) error {
 }
 
 func neptuneInstallationComplete() bool {
-	if servitorManagesBackup() {
+	if config.ServitorManagesBackup() {
 		info, err := os.Stat(servitorBackupBinary)
 		return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0
 	}
@@ -322,14 +322,6 @@ func neptuneInstallationComplete() bool {
 		}
 	}
 	return true
-}
-
-func servitorManagesBackup() bool {
-	if os.Getenv("SERVITOR_MANAGED_BACKUP") == "true" {
-		return true
-	}
-	target, err := os.Readlink(neptuneUnit)
-	return err == nil && filepath.Base(target) == "servitor-backup.service"
 }
 
 func extractNeptuneUpgradeFiles(archivePath, target string) error {

@@ -165,8 +165,9 @@ server-managed Nginx.
   `exocortex.gryphon.release.v1` manifest and archive checksum, atomically swap
   `/usr/local/lib/gryphon/app` together with the verified systemd unit, and
   roll back both when the client-socket health probe does not recover.
-- Neptune checks and new updates are initiated in `sudo updater tui` on the
-  host. The root-owned remote bridge remains for commands accepted before the
+- On adopted hosts the backup worker is updated through Servitor. On hosts
+  still running the legacy worker, use **Servitor → Backup worker** in
+  `sudo servitor tui` for its release operations. The root-owned remote bridge remains for commands accepted before the
   service update controls were removed; service tokens cannot start new
   Neptune release checks or updates. Repository resolution, manifest/checksum
   verification, atomic executable/unit replacement, health check and rollback
@@ -192,15 +193,17 @@ for Kernel and Volt.
 
 ## CLI
 
-The built-in terminal console manages this host's Updater, Neptune, Gryphon and Wyvern:
+The built-in terminal console manages Servitor, Gryphon, Wyvern and Window.
+Open **Servitor → Backup worker** to review backup status, link a registered
+service to Saturn or manage the worker's independent recovery archive.
 
 ```sh
-sudo updater tui
-updater tui --demo
-updater tui --no-color --demo
+sudo servitor tui
+servitor tui --demo
+servitor tui --no-color --demo
 ```
 
-Each Updater, Neptune, Gryphon, Wyvern and Window screen owns its independent host
+Each Servitor, Backup worker, Gryphon, Wyvern and Window screen owns its independent host
 recovery pipeline. Create only the identities for services installed on that
 host, then enter that service's one-time setup code in its **Configure … recovery storage** action. Saturn's HTTPS origin comes from Updater's own Kernel Register. A saved origin supports outages; an explicit advanced origin override supports recovery. Updater exchanges each code
 independently and keeps the resulting producer token in a separate root-owned
@@ -286,7 +289,8 @@ uses the same rollback-safe executable and systemd-unit replacement for later up
 learns first-install trust from a key beside that release. `neptune enroll`
 reads a 15-minute single-use Saturn code from standard input, creates isolated
 local tokens, registers the project, updates its existing `.env`, and recreates
-only that service container.
+only that service container. On an adopted host, registration uses
+`servitor-backupd` with the same local project registry and socket.
 
 Installed service heads may invoke the equivalent enrollment through the authenticated local Unix socket. The API accepts only the registered head/project pair, a loopback export URL and a 32-character one-time Saturn code; it creates a durable background job and never stores the code. On a new deployment the consuming installer ensures Neptune. If the agent is absent on an older or damaged host, repair or root TUI installation restores it before enrollment.
 

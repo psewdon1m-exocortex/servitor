@@ -8,7 +8,7 @@ import (
 
 func TestWyvernCatalogShowsUnboundClientAndControlsUseHostScope(t *testing.T) {
 	m := loaded()
-	m.selected = 3
+	m.selected = 2
 	m.screen = details
 	next, command := m.choose("adapters")
 	if command == nil {
@@ -44,7 +44,7 @@ func TestWyvernCatalogShowsUnboundClientAndControlsUseHostScope(t *testing.T) {
 
 func TestWyvernLifecycleActionsAndOfflineBoundary(t *testing.T) {
 	m := loaded()
-	m.selected = 3
+	m.selected = 2
 	m.screen = details
 	available := map[string]bool{}
 	for _, item := range m.menu() {
@@ -67,7 +67,7 @@ func TestWyvernLifecycleActionsAndOfflineBoundary(t *testing.T) {
 func TestWyvernSecretsStayMaskedThroughConfirmAndCancel(t *testing.T) {
 	for _, action := range []string{"adapter-put"} {
 		m := loaded()
-		m.selected = 3
+		m.selected = 2
 		m.choice = action
 		m.width = 100
 		m.height = 32

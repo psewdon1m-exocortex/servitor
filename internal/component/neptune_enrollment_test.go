@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func TestAdoptedHostRegistersProjectsWithServitor(t *testing.T) {
+	t.Setenv("SERVITOR_MANAGED_BACKUP", "true")
+	if binary := backupRegistrationBinary(); binary != servitorBackupBinary {
+		t.Fatalf("adopted host would register the project with %s", binary)
+	}
+}
+
 func TestValidateNeptuneEnrollmentProfileAcceptsSelectedVoltPipelines(t *testing.T) {
 	valid := saturnEnrollment{
 		NamespaceSlug: "volt", MirrorRoot: "volt", MirrorToken: "mirror-token",

@@ -8,6 +8,12 @@ The initial implementation stages backup adoption separately from the privileged
 
 The installer and release qualification must exercise an existing host image with registered projects, an archive interrupted at a nonzero offset, an active or scheduled mirror and the Mastermind generation acknowledgment. Verify application updates, recovery backups, reboot persistence and the existing socket mounts before approving rollout. Pending local work keeps its stored identity, archive and original idempotency key.
 
+In 0.6.22, **Servitor → Backup worker** opens the backup controls. Adopted hosts
+register new projects through `servitor-backupd`. Existing credentials, project
+registry, recovery scope and socket path are preserved. The previous executable
+is only needed for rollback after adoption. Return it to
+`/usr/local/lib/neptune/neptuned` before rolling back if it was moved aside.
+
 ## Release and consumer transition
 
 The canonical payload uses `servitor-<version>-<platform>.tar.gz`, the `servitor` CLI and the two Servitor units. The legacy qualified release path remains available for the bridge. Publish and qualify the signed transition before renaming the GitHub repository or changing consumer pins. Switch application installers and deployment manifests together with the new bootstrap. Verify both old pinned inputs and newly published artifacts through the repository rename. Existing Windows Neptune uses its own release repository and update contract.

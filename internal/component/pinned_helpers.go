@@ -65,7 +65,7 @@ func InstallPinnedHelper(runtimeConfig config.Runtime, kind, directory string) (
 	if err := verifySHA256(archive, identity.SHA256); err != nil {
 		return "", err
 	}
-	if kind == "neptune" && servitorManagesBackup() {
+	if kind == "neptune" && config.ServitorManagesBackup() {
 		installed, err := InstallLatestNeptune(runtimeConfig, "")
 		if err == nil && release.Upgrade(identity.Version, installed) {
 			err = fmt.Errorf("the Servitor backup worker must be updated to at least %s", identity.Version)

@@ -154,6 +154,11 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	if !regexpEnrollmentCode.MatchString(strings.TrimSpace(code)) {
 		return NeptuneEnrollmentResult{}, errors.New("Saturn setup code is invalid")
 	}
+	binary := backupRegistrationBinary()
+	info, err := os.Stat(binary)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		return NeptuneEnrollmentResult{}, errors.New("backup worker executable is unavailable for project registration")
+	}
 	head, err := config.LoadHead(runtimeConfig, headID)
 	if err != nil {
 		return NeptuneEnrollmentResult{}, err
@@ -287,7 +292,7 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	}
 	registrationContext, cancelRegistration := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancelRegistration()
-	registration := exec.CommandContext(registrationContext, neptuneBinary, "register-project", projectID, projectEnv)
+	registration := exec.CommandContext(registrationContext, binary, "register-project", projectID, projectEnv)
 	registration.WaitDelay = 5 * time.Second
 	registration.Env = append(os.Environ(), "HOME=/var/lib/neptune", "DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/neptune")
 	registration.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{
@@ -324,6 +329,13 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 		return NeptuneEnrollmentResult{}, err
 	}
 	return NeptuneEnrollmentResult{ProjectID: projectID, ProducerSlug: redeemed.Slug, NamespaceSlug: redeemed.NamespaceSlug, DeploymentID: redeemed.DeploymentID, SocketGID: gid, MirrorRoot: redeemed.MirrorRoot}, nil
+}
+
+func backupRegistrationBinary() string {
+	if config.ServitorManagesBackup() {
+		return servitorBackupBinary
+	}
+	return neptuneBinary
 }
 
 func waitNeptuneProject(ctx context.Context, projectID, token string, mirrorRequired ...bool) error {

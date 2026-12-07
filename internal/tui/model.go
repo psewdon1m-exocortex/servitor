@@ -30,7 +30,7 @@ const (
 	bots
 )
 
-var componentNames = []string{"updater", "neptune", "gryphon", "wyvern", "window"}
+var componentNames = []string{"updater", "gryphon", "wyvern", "window"}
 
 func windowComponentIndex() int {
 	for index, name := range componentNames {
@@ -70,6 +70,7 @@ type Model struct {
 	ctx                         context.Context
 	width, height               int
 	noColor, demo, windowOnly   bool
+	backupDetails               bool
 	screen                      screen
 	selected, cursor, offset    int
 	snapshot                    console.Snapshot
@@ -115,16 +116,40 @@ func (m Model) refresh() tea.Cmd {
 }
 
 func (m Model) component() console.Component {
+	id := componentNames[m.selected]
+	if m.backupDetails {
+		id = "neptune"
+	}
+	return m.observedComponent(id)
+}
+
+func (m Model) observedComponent(id string) console.Component {
 	for _, item := range m.snapshot.Components {
-		if item.ID == componentNames[m.selected] {
+		if item.ID == id {
 			return item
 		}
 	}
-	return console.Component{ID: componentNames[m.selected], Process: "unknown", Health: "waiting", Detail: "Waiting for a status observation."}
+	return console.Component{ID: id, Process: "unknown", Health: "waiting", Detail: "Waiting for a status observation."}
 }
 
 func (m Model) menu() []menuItem {
 	items := []menuItem{{"Refresh status", "refresh"}, {"Set fallback release repository", "set-source"}}
+	if m.backupDetails {
+		worker := m.component()
+		if worker.ManagedByServitor {
+			items = items[:1]
+		}
+		items = append(items, m.recoveryMenu()...)
+		if !worker.ManagedByServitor {
+			if worker.Installed {
+				items = append(items, menuItem{"Check for updates", "check"})
+			} else {
+				items = append(items, menuItem{"Install backup worker", "install"})
+			}
+		}
+		return append(items, menuItem{"Initialize / link project", "enroll"}, menuItem{"Operation history", "jobs"},
+			menuItem{"Help / diagnostics", "help"}, menuItem{"Back to Servitor", "back"})
+	}
 	if m.component().ID == "window" {
 		items = append(items, menuItem{"Check for releases", "check"})
 		if m.component().Installed {
@@ -142,24 +167,22 @@ func (m Model) menu() []menuItem {
 		}
 		return items
 	}
-	if m.selected == 0 {
+	if m.component().ID == "updater" {
 		items = append(items,
 			menuItem{"Set host Kernel machine connection", "set-kernel"},
 			menuItem{"Review Docker image storage", "images"},
+			menuItem{"Backup worker", "backup"},
 		)
 	}
 	items = append(items, m.recoveryMenu()...)
-	if m.selected < 3 {
+	if m.component().ID == "updater" || m.component().ID == "gryphon" {
 		if m.component().Installed {
 			items = append(items, menuItem{"Check for updates", "check"})
 		}
-		if m.selected > 0 && !m.component().Installed {
+		if m.component().ID == "gryphon" && !m.component().Installed {
 			items = append(items, menuItem{"Install " + title(m.component().ID), "install"})
 		}
-		if m.selected == 1 {
-			items = append(items, menuItem{"Initialize / link project", "enroll"})
-		}
-		if m.selected == 2 {
+		if m.component().ID == "gryphon" {
 			items = append(items, menuItem{"List registered bots", "bots"}, menuItem{"Connect a bot", "connect-bot"})
 		}
 		items = append(items, menuItem{"Operation history", "jobs"})
@@ -323,9 +346,10 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			m.pending = console.Action{}
 			m.imagePlan = nil
 			previous := m.screen
-			m.screen = details
 			if previous == details && !m.windowOnly {
-				m.screen = services
+				m.leaveDetails()
+			} else {
+				m.screen = details
 			}
 			m.cursor = 0
 			m.offset = 0
@@ -364,9 +388,7 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor = min(len(items)-1, m.cursor+1)
 			}
 			if key == "left" && !m.windowOnly {
-				m.screen = services
-				m.cursor = 0
-				m.offset = 0
+				m.leaveDetails()
 			}
 			if key == "enter" {
 				return m.choose(items[min(m.cursor, len(items)-1)].action)
@@ -453,6 +475,15 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m *Model) leaveDetails() {
+	if m.backupDetails {
+		m.backupDetails = false
+	} else {
+		m.screen = services
+	}
+	m.cursor, m.offset = 0, 0
+}
+
 func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 	if m.windowOnly {
 		m.selected = windowComponentIndex()
@@ -467,7 +498,10 @@ func (m Model) choose(action string) (tea.Model, tea.Cmd) {
 	m.offset = 0
 	switch action {
 	case "back":
-		m.screen = services
+		m.leaveDetails()
+		return m, nil
+	case "backup":
+		m.backupDetails = true
 		m.cursor = 0
 		return m, nil
 	case "help":
@@ -967,10 +1001,12 @@ func (m Model) visibleJobs() []console.Job {
 	return list
 }
 func title(value string) string {
-	if value == "updater" {
+	switch value {
+	case "updater":
 		return "Servitor"
-	}
-	if value == "" {
+	case "neptune":
+		return "Backup worker"
+	case "":
 		return ""
 	}
 	return strings.ToUpper(value[:1]) + value[1:]

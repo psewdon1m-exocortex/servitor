@@ -24,13 +24,14 @@ var botTokenPattern = regexp.MustCompile(`^[0-9]{5,}:[A-Za-z0-9_-]{20,200}$`)
 var exactVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 type Component struct {
-	ID          string `json:"id"`
-	Installed   bool   `json:"installed"`
-	Process     string `json:"process"`
-	Health      string `json:"health"`
-	Version     string `json:"version,omitempty"`
-	Detail      string `json:"detail"`
-	FallbackURL string `json:"fallback_url,omitempty"`
+	ID                string `json:"id"`
+	Installed         bool   `json:"installed"`
+	Process           string `json:"process"`
+	Health            string `json:"health"`
+	Version           string `json:"version,omitempty"`
+	Detail            string `json:"detail"`
+	FallbackURL       string `json:"fallback_url,omitempty"`
+	ManagedByServitor bool   `json:"managed_by_servitor,omitempty"`
 }
 
 type Head struct {

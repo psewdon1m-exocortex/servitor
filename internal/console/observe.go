@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"servitor/internal/config"
 )
 
 var observedVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:[.-][a-zA-Z0-9.-]+)?$`)
@@ -44,6 +46,10 @@ func observe(ctx context.Context, kind string) Component {
 	binary, socket, route, schema := "/usr/bin/updater", "/run/exocortex/updater.sock", "/v1/health", ""
 	if kind == "neptune" {
 		binary, socket = "/usr/local/lib/neptune/neptuned", "/run/neptune/neptuned.sock"
+		item.ManagedByServitor = config.ServitorManagesBackup()
+		if item.ManagedByServitor {
+			binary = "/usr/local/lib/servitor/servitor-backupd"
+		}
 	}
 	if kind == "gryphon" {
 		binary, socket, route, schema = "/usr/local/lib/gryphon/app/dist/main.js", "/run/gryphon-admin/admin.sock", "/v1/status", "exocortex.gryphon.status.v1"

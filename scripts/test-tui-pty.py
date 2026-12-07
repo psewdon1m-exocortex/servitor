@@ -109,12 +109,13 @@ def main():
         terminal.expect("SERVICE APPLICATIONS")
         terminal.expect("CONNECTED")
         terminal.expect("Servitor")
-        terminal.send(b"\x1b[B\r")
+        terminal.send(b"\r" + b"\x1b[B" * 4 + b"\r")
+        terminal.expect("Servitor / Backup worker")
         terminal.expect("Running version: 0.1.8")
         terminal.send(b"\x1b[B" * 8 + b"\r")
         terminal.expect("Available: 0.1.9")
         terminal.send(b"\r")
-        terminal.expect("CONFIRM / Neptune")
+        terminal.expect("CONFIRM / Backup worker")
         terminal.send(b"\r")  # Default Cancel must return without installation.
         terminal.expect("Running version: 0.1.8")
         checks.append("arrow navigation, release check, default cancel")
@@ -122,7 +123,7 @@ def main():
         terminal.send(b"\x1b[B" * 8 + b"\r")
         terminal.expect("Available: 0.1.9")
         terminal.send(b"\r")
-        terminal.expect("CONFIRM / Neptune")
+        terminal.expect("CONFIRM / Backup worker")
         terminal.send(b"\x1b[B\r")
         terminal.expect("State: COMPLETED")
         terminal.expect("DEMO: simulated completion")
@@ -132,6 +133,8 @@ def main():
         terminal.read(0.5)
         terminal.send(b"\x1b")
         terminal.expect("Running version: 0.1.9")
+        terminal.send(b"\x1b")
+        terminal.expect("Running version: 0.5.0")
         terminal.send(b"\x1b")
         terminal.expect("SERVICE APPLICATIONS")
         terminal.send(b"\x1b[B\r")  # Gryphon, initially absent.
@@ -164,7 +167,7 @@ def main():
     try:
         legacy.expect("SERVICE APPLICATIONS")
         legacy.send(b"\x1bOB\r")  # Application-cursor mode arrow.
-        legacy.expect("Running version: 0.1.8")
+        legacy.expect("Running version: unknown")  # Gryphon, initially absent.
         legacy.finish(signal.SIGTERM)
         checks.append("vt100 application-cursor arrows and SIGTERM restoration")
     except BaseException:
@@ -175,7 +178,7 @@ def main():
     try:
         wyvern.expect("SERVICE APPLICATIONS")
         wyvern.expect("CONNECTED")
-        wyvern.send(b"\x1b[B" * 3 + b"\r")
+        wyvern.send(b"\x1b[B" * 2 + b"\r")
         wyvern.expect("Adapters and client bindings")
         wyvern.send(b"\x1b[B" * 8 + b"\r")
         wyvern.expect("CLIENT BINDINGS")
@@ -204,7 +207,7 @@ def main():
     try:
         connection.expect("SERVICE APPLICATIONS")
         connection.expect("CONNECTED")
-        connection.send(b"\x1b[B" * 3 + b"\r")
+        connection.send(b"\x1b[B" * 2 + b"\r")
         connection.expect("Connect Kernel")
         connection.send(b"\x1b[B" * 13 + b"\r")
         connection.expect("Kernel HTTPS origin")

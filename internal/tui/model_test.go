@@ -145,7 +145,7 @@ func TestArrowsAndNoVimBindings(t *testing.T) {
 	m = key(m, tea.KeyDown)
 	m = key(m, tea.KeyEnter)
 	if m.selected != 1 || m.screen != details {
-		t.Fatal("arrows did not open Neptune")
+		t.Fatal("arrows did not open Gryphon")
 	}
 	m = key(m, tea.KeyEsc)
 	if m.screen != services {
@@ -153,9 +153,54 @@ func TestArrowsAndNoVimBindings(t *testing.T) {
 	}
 }
 
+func TestServitorBackupWorkerMenuPreservesEnrollmentAndRecovery(t *testing.T) {
+	m := loaded()
+	for _, row := range m.rows() {
+		if strings.Contains(row.text, "Neptune") || strings.Contains(row.text, "Backup worker") {
+			t.Fatalf("backup worker appears as an application: %s", row.text)
+		}
+	}
+	for i := range m.snapshot.Components {
+		if m.snapshot.Components[i].ID == "neptune" {
+			m.snapshot.Components[i].ManagedByServitor = true
+		}
+	}
+	m = key(m, tea.KeyEnter)
+	for m.menu()[m.cursor].action != "backup" {
+		m = key(m, tea.KeyDown)
+		if m.cursor == len(m.menu())-1 {
+			t.Fatal("Servitor does not offer the backup submenu")
+		}
+	}
+	m = key(m, tea.KeyEnter)
+	if !m.backupDetails || !strings.Contains(m.View(), "Servitor / Backup worker") {
+		t.Fatal("backup operations are not nested under Servitor")
+	}
+	for _, item := range m.menu() {
+		switch item.action {
+		case "check", "set-source", "install":
+			t.Fatalf("adopted worker offers legacy release management: %s", item.label)
+		}
+	}
+	next, _ := m.choose("enroll")
+	m = next.(Model)
+	if m.screen != heads || len(m.headChoices) != 2 {
+		t.Fatal("backup enrollment no longer selects eligible registered services")
+	}
+	m = key(m, tea.KeyEnter)
+	if m.screen != form || m.pending.Component != "neptune" || m.pending.Kind != "enroll" {
+		t.Fatal("backup menu did not preserve the enrollment action contract")
+	}
+	m = key(m, tea.KeyEsc)
+	m = key(m, tea.KeyEsc)
+	if m.screen != details || m.backupDetails || m.component().ID != "updater" {
+		t.Fatal("Escape did not return to Servitor")
+	}
+}
+
 func TestCredentialFormPasteResizeAndCancel(t *testing.T) {
 	m := loaded()
-	m.selected = 2
+	m.selected = 1
 	next, _ := m.choose("connect-bot")
 	m = next.(Model)
 	if m.screen != form || m.pending.HeadID != "" {
@@ -189,9 +234,13 @@ func TestCredentialFormPasteResizeAndCancel(t *testing.T) {
 }
 
 func TestRecoveryConfigurationIsIndependentAndMaskedForEveryHostService(t *testing.T) {
-	for selected, service := range []string{"updater", "neptune", "gryphon", "wyvern", "window"} {
+	for selected, service := range append(append([]string{}, componentNames...), "neptune") {
 		m := loaded()
-		m.selected = selected
+		if service == "neptune" {
+			m.backupDetails = true
+		} else {
+			m.selected = selected
+		}
 		found := map[string]bool{}
 		for _, item := range m.menu() {
 			if strings.HasPrefix(item.action, "recovery-") {
@@ -256,7 +305,7 @@ func TestRecoveryFormsUseAutomaticKeysAndKeepLegacyRestoreSeparate(t *testing.T)
 
 func TestGryphonCheckDoesNotChooseService(t *testing.T) {
 	m := loaded()
-	m.selected = 2
+	m.selected = 1
 	next, command := m.choose("check")
 	m = next.(Model)
 	if command == nil || m.screen != result || !m.working || len(m.headChoices) != 0 {
@@ -266,7 +315,7 @@ func TestGryphonCheckDoesNotChooseService(t *testing.T) {
 
 func TestWyvernCheckDoesNotChooseService(t *testing.T) {
 	m := loaded()
-	m.selected = 3
+	m.selected = 2
 	next, command := m.choose("check")
 	m = next.(Model)
 	if command == nil || m.screen != result || !m.working || len(m.headChoices) != 0 {
@@ -277,6 +326,7 @@ func TestWyvernCheckDoesNotChooseService(t *testing.T) {
 func TestMissingSharedHelpersOfferInstallation(t *testing.T) {
 	for _, id := range []string{"neptune", "gryphon", "wyvern"} {
 		m := loaded()
+		m.backupDetails = id == "neptune"
 		for index, name := range componentNames {
 			if name == id {
 				m.selected = index
@@ -316,7 +366,7 @@ func TestPairingCommandSurvivesStatusRefresh(t *testing.T) {
 
 func TestConfirmDefaultsToCancelAndPasteCannotSubmit(t *testing.T) {
 	m := loaded()
-	m.selected = 2
+	m.selected = 1
 	m.screen = confirm
 	m.pending = console.Action{Component: "gryphon", Kind: "install", HeadID: "saturn"}
 	m = send(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("\n\rconfirm"), Paste: true})
@@ -398,8 +448,8 @@ func TestAllScreensStayInsideTerminalAndExposeFocusedAction(t *testing.T) {
 			m := loaded()
 			m.width = size[0]
 			m.height = size[1]
-			m.selected = 1
 			m.screen = page
+			m.backupDetails = page != services
 			m.headChoices = m.snapshot.Heads
 			m.pending = console.Action{Component: "neptune", Kind: "enroll", HeadID: "kernel"}
 			m.fields = []field{newField("Export URL", strings.Repeat("long-url-", 20), false, 512), newField("Setup code", "synthetic-secret", true, 32)}

@@ -57,7 +57,7 @@ func StartNeptuneInitialization(runtimeConfig config.Runtime, store *state.Store
 		}
 	}
 	if !safeNeptuneID.MatchString(request.ProjectID) || !regexpEnrollmentCode.MatchString(strings.TrimSpace(request.EnrollmentCode)) {
-		return model.Job{}, errors.New("Neptune initialization input is invalid")
+		return model.Job{}, errors.New("backup initialization input is invalid")
 	}
 	parsedExport, parseErr := url.Parse(request.ExportURL)
 	if parseErr != nil || parsedExport.Scheme != "http" || !parsedExport.IsAbs() {
@@ -73,14 +73,14 @@ func StartNeptuneInitialization(runtimeConfig config.Runtime, store *state.Store
 	}
 	if !neptuneInitializationLock.TryLock() {
 		releaseOperation()
-		return model.Job{}, errors.New("another Neptune initialization is already running")
+		return model.Job{}, errors.New("another backup initialization is already running")
 	}
 	now := time.Now().UTC()
 	digest := sha256.Sum256([]byte(request.RequestID))
 	job := model.Job{
 		ID: fmt.Sprintf("neptune-%d-%x", now.Unix(), digest[:8]), RequestID: request.RequestID,
 		HeadID: request.HeadID, Service: "neptune-initialization", State: "REQUESTED",
-		Message: "Neptune initialization accepted", CreatedAt: now, UpdatedAt: now,
+		Message: "Backup initialization accepted", CreatedAt: now, UpdatedAt: now,
 	}
 	if err := store.Save(job); err != nil {
 		neptuneInitializationLock.Unlock()
@@ -98,7 +98,7 @@ func StartNeptuneInitialization(runtimeConfig config.Runtime, store *state.Store
 			}
 			_ = store.Save(job)
 		}
-		update("INSTALLING", "Installing or verifying Neptune Linux", false)
+		update("INSTALLING", "Installing or verifying the compatibility backup worker", false)
 		version, installErr := InstallLatestNeptune(runtimeConfig, request.HeadID)
 		if installErr != nil {
 			update("FAILED", installErr.Error(), true)
@@ -110,7 +110,7 @@ func StartNeptuneInitialization(runtimeConfig config.Runtime, store *state.Store
 			update("FAILED", enrollErr.Error(), true)
 			return
 		}
-		update("COMPLETED", "Neptune initialized and linked", true)
+		update("COMPLETED", "Backup worker initialized and linked", true)
 	}(job)
 	return job, nil
 }

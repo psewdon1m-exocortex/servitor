@@ -129,7 +129,7 @@ func (s Server) Handler() http.Handler {
 		decoder := json.NewDecoder(request.Body)
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&payload); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid Neptune initialization request: %w", err))
+			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid backup initialization request: %w", err))
 			return
 		}
 		if err := s.authorize(request, payload.HeadID); err != nil {
@@ -153,7 +153,7 @@ func (s Server) Handler() http.Handler {
 		decoder := json.NewDecoder(request.Body)
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&payload); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid Neptune unlink request: %w", err))
+			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid backup unlink request: %w", err))
 			return
 		}
 		if err := s.authorize(request, payload.HeadID); err != nil {
@@ -179,7 +179,7 @@ func (s Server) Handler() http.Handler {
 		}
 		job, ok := s.Store.Get(request.PathValue("id"))
 		if !ok || job.HeadID != headID || job.Service != "neptune-initialization" {
-			writeError(w, http.StatusNotFound, errors.New("Neptune initialization job not found"))
+			writeError(w, http.StatusNotFound, errors.New("backup initialization job not found"))
 			return
 		}
 		writeJSON(w, http.StatusOK, job)

@@ -59,7 +59,7 @@ func StartNeptuneUnlink(runtimeConfig config.Runtime, store *state.Store, reques
 	digest := sha256.Sum256([]byte(request.RequestID))
 	job := model.Job{ID: fmt.Sprintf("neptune-unlink-%d-%x", now.Unix(), digest[:8]),
 		RequestID: request.RequestID, HeadID: request.HeadID, Service: "neptune-unlink",
-		State: "REQUESTED", Message: "Neptune unlink accepted", CreatedAt: now, UpdatedAt: now}
+		State: "REQUESTED", Message: "Backup unlink accepted", CreatedAt: now, UpdatedAt: now}
 	if err := store.Save(job); err != nil {
 		neptuneInitializationLock.Unlock()
 		releaseOperation()
@@ -147,7 +147,7 @@ func neptuneUnlinkRequest(ctx context.Context, method, path, token string) ([]by
 	request.Header.Set("X-Neptune-Token", token)
 	response, err := (&http.Client{Transport: transport, Timeout: 30 * time.Second}).Do(request)
 	if err != nil {
-		return nil, errors.New("Neptune unlink request failed; retry when the agent is reachable")
+		return nil, errors.New("Backup unlink request failed; retry when the agent is reachable")
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, 8192))
@@ -158,7 +158,7 @@ func neptuneUnlinkRequest(ctx context.Context, method, path, token string) ([]by
 		if response.StatusCode == http.StatusNotFound {
 			return nil, errNeptuneProjectMissing
 		}
-		return nil, fmt.Errorf("Neptune unlink returned HTTP %d; project remains paused for retry", response.StatusCode)
+		return nil, fmt.Errorf("Backup unlink returned HTTP %d; project remains paused for retry", response.StatusCode)
 	}
 	return body, nil
 }

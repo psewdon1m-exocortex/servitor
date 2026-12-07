@@ -34,7 +34,7 @@ func Run(runtime config.Runtime, args []string, input io.Reader) (model.Job, err
 		return job, errors.New("migrate-head requires root")
 	}
 	if len(args) != 6 || args[0] != "--head" || args[2] != "--version" || args[4] != "--saved-backup-stdin" || args[5] != "--confirm-saved" {
-		return job, errors.New("usage: updater migrate-head --head <id> --version <version> --saved-backup-stdin --confirm-saved")
+		return job, errors.New("usage: servitor migrate-head --head <id> --version <version> --saved-backup-stdin --confirm-saved")
 	}
 	head, err := config.LoadHead(runtime, args[1])
 	if err != nil {

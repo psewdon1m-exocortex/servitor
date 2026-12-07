@@ -29,9 +29,10 @@ machine token, Saturn registration and backup state are reused throughout.
 
 ## Release tag transition
 
-The bridge is published as `updater-v0.6.24` so hosts on older releases can
-find it through their installed release selector. Its terminal console and
-self-update command accept both stable tag families. They select the newest
+The `updater-v0.6.26` bridge is reachable from older host release selectors.
+For already adopted workers, use 0.6.26 or later. The earlier 0.6.24 installer
+could replace the `neptune.service` alias during host preparation.
+The terminal console and self-update command accept both stable tag families. They select the newest
 version and prefer `servitor-v` when both tags identify the same version.
 
 Release CI binds the bootstrap, compatibility manifest and evidence to the

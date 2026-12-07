@@ -93,7 +93,8 @@ jobs:
           done
           printf '%s\n' isolated-servitor-systemd-fixture | sudo tee /etc/servitor-qa-id >/dev/null
           sudo bash scripts/test-systemd-adoption.sh "$legacy" \
-            "candidate-artifacts/servitor-$version-linux-amd64.tar.gz" release-trust/neptune.pem
+            "candidate-artifacts/servitor-$version-linux-amd64.tar.gz" release-trust/neptune.pem \
+            "candidate-artifacts/updater-$version-install.tar.gz"
       - name: Evaluate every Part 12 ID before signing credentials
         shell: bash
         run: |

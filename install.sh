@@ -152,6 +152,11 @@ install -d -o gryphon -g gryphon-clients -m 0700 /var/lib/gryphon
 install -d -m 0755 /etc/systemd/system/multi-user.target.wants
 for helper in neptune gryphon window; do
   unit="/etc/systemd/system/$helper.service"
+  # Adoption owns this alias and the backup worker enablement state.
+  if [ "$helper" = neptune ] && [ -L "$unit" ] &&
+     [ "$(readlink -f -- "$unit")" = /etc/systemd/system/servitor-backup.service ]; then
+    continue
+  fi
   if [ -f "$unit" ] && [ ! -L "$unit" ]; then
     install -m 0644 "$unit" "/etc/exocortex/units/$helper.service"
   fi

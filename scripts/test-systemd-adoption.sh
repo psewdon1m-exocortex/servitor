@@ -4,6 +4,7 @@ set -euo pipefail
 assets=$(realpath "${1:?legacy Neptune asset directory required}")
 bundle=$(realpath "${2:?Servitor payload required}")
 trust=$(realpath "${3:?pinned Neptune trust file required}")
+compatibility=$(realpath "${4:?Servitor compatibility installer required}")
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 if [[ $EUID != 0 || $(cat /proc/1/comm) != systemd || $(cat /etc/servitor-qa-id) != isolated-servitor-systemd-fixture ]]; then
@@ -129,6 +130,15 @@ sha256sum -c "$temp/state.sha256"
 cmp /usr/local/lib/neptune/neptuned /usr/local/lib/servitor/servitor-backupd
 "$temp/servitor" backup adopt
 [[ $adopted == "$(pid servitor-backup.service)" ]]
+
+tar -xzf "$compatibility" -C "$temp"
+sh "$temp/updater/install.sh" --prepare-host "$temp/updater/updater-linux-amd64"
+[[ $(readlink /etc/systemd/system/neptune.service) == servitor-backup.service ]]
+[[ $adopted == "$(pid servitor-backup.service)" && $adopted == "$(pid neptune.service)" ]]
+project_status >"$temp/after-preparation.json"
+cmp "$temp/before.json" "$temp/after-preparation.json"
+sha256sum -c "$temp/state.sha256"
+echo 'Host update preparation preserved the adopted unit, process and registration'
 
 systemctl restart servitor-backup.service
 health

@@ -254,6 +254,17 @@ func main() {
 		exitIf(component.InstallWindowBootstrap(runtime, os.Args[4], version))
 		fmt.Printf("Window %s is installed and healthy\n", os.Args[4])
 	case "gryphon":
+		if len(os.Args) == 3 && os.Args[2] == "repair" {
+			if os.Geteuid() != 0 {
+				fatal("Gryphon repair requires root")
+			}
+			release := acquireHostOperation(runtime, "")
+			defer release()
+			selected, err := component.RepairGryphon(runtime)
+			exitIf(err)
+			fmt.Printf("Gryphon %s installation repaired\n", selected)
+			return
+		}
 		if len(os.Args) == 5 && os.Args[2] == "link" && os.Args[3] == "--head" {
 			release := acquireHostOperation(runtime, "")
 			defer release()
@@ -274,7 +285,7 @@ func main() {
 			return
 		}
 		if len(os.Args) < 3 || os.Args[2] != "install" || len(os.Args) != 3 && (len(os.Args) != 5 || os.Args[3] != "--head") {
-			fatal("usage: updater gryphon install [--head <id>]")
+			fatal("usage: servitor gryphon install [--head <id>] | repair")
 		}
 		headID := ""
 		if len(os.Args) == 5 {

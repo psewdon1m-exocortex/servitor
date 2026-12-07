@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -53,6 +54,10 @@ func Discover(ctx context.Context, repository, service, current string) (Candida
 		Prerelease bool   `json:"prerelease"`
 		URL        string `json:"html_url"`
 		Published  string `json:"published_at"`
+		Assets     []struct {
+			Name string `json:"name"`
+			URL  string `json:"browser_download_url"`
+		} `json:"assets"`
 	}
 	if err = json.Unmarshal(body, &releases); err != nil {
 		return result, err
@@ -61,6 +66,20 @@ func Discover(ctx context.Context, repository, service, current string) (Candida
 		version, ok := versionFromServiceTag(service, item.Tag)
 		if !ok || !Stable(version) || item.Draft || item.Prerelease {
 			continue
+		}
+		// Neptune publishes Windows-only tags in the same release repository.
+		if service == "neptune" {
+			manifest := "neptune-linux-release-linux-" + strings.Replace(runtime.GOARCH, "amd64", "x64", 1) + ".json"
+			var hasManifest, hasSignature bool
+			for _, asset := range item.Assets {
+				if asset.URL != "" {
+					hasManifest = hasManifest || asset.Name == manifest
+					hasSignature = hasSignature || asset.Name == manifest+".sig.json"
+				}
+			}
+			if !hasManifest || !hasSignature {
+				continue
+			}
 		}
 		if result.AvailableVersion == "" || compareVersion(version, result.AvailableVersion) > 0 {
 			result.AvailableVersion = version

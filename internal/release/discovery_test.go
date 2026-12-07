@@ -2,8 +2,10 @@ package release
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -11,6 +13,29 @@ import (
 type discoveryTransport func(*http.Request) (*http.Response, error)
 
 func (f discoveryTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestNeptuneDiscoveryRequiresSignedLinuxAssetsForTheHost(t *testing.T) {
+	previous := http.DefaultClient
+	t.Cleanup(func() { http.DefaultClient = previous })
+	manifest := "neptune-linux-release-linux-" + strings.Replace(runtime.GOARCH, "amd64", "x64", 1) + ".json"
+	body := fmt.Sprintf(`[
+		{"tag_name":"neptune-v0.2.5","assets":[{"name":"neptune-windows-release.json","browser_download_url":"https://example.org/windows"}]},
+		{"tag_name":"neptune-v0.2.4","assets":[{"name":%q,"browser_download_url":"https://example.org/unsigned"}]},
+		{"tag_name":"neptune-v0.2.3","assets":[
+			{"name":%q,"browser_download_url":"https://example.org/manifest"},
+			{"name":%q,"browser_download_url":"https://example.org/signature"}
+		]}
+	]`, manifest, manifest, manifest+".sig.json")
+	http.DefaultClient = &http.Client{Transport: discoveryTransport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	for _, current := range []string{"0.2.2", "0.2.3"} {
+		got, err := Discover(context.Background(), "https://github.com/example/neptune", "neptune", current)
+		if err != nil || got.AvailableVersion != "0.2.3" || got.UpdateAvailable != (current == "0.2.2") {
+			t.Fatalf("current %s: unexpected Neptune candidate %+v, %v", current, got, err)
+		}
+	}
+}
 
 func TestDiscoveryIgnoresProviderOrderForeignDraftAndPrerelease(t *testing.T) {
 	previous := http.DefaultClient

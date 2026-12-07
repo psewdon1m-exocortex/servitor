@@ -23,6 +23,16 @@ func InstallPinnedHelper(runtimeConfig config.Runtime, kind, directory string) (
 	if kind != "neptune" && kind != "gryphon" {
 		return "", errors.New("unsupported pinned helper")
 	}
+	if kind == "gryphon" {
+		unlock, err := lockGryphonInstall()
+		if err != nil {
+			return "", err
+		}
+		defer unlock()
+		if err := requireNoGryphonTransaction(runtimeConfig); err != nil {
+			return "", err
+		}
+	}
 	platform := "linux-" + runtime.GOARCH
 	if platform != "linux-amd64" && platform != "linux-arm64" {
 		return "", errors.New("unsupported helper platform")
@@ -109,6 +119,8 @@ func InstallPinnedHelper(runtimeConfig config.Runtime, kind, directory string) (
 			return identity.Version, nil
 		}
 		err = installFreshNeptune(ctx, archive, stage, config.HeadConfig{})
+	} else if !runtimeConfig.DryRun {
+		err = beginFreshGryphon(ctx, runtimeConfig, manifestPath, archive)
 	} else {
 		extracted := filepath.Join(stage, "app")
 		if err := extractGryphonApp(archive, extracted, identity.Version); err != nil {
@@ -117,10 +129,7 @@ func InstallPinnedHelper(runtimeConfig config.Runtime, kind, directory string) (
 		if err := validatePreservedRuntimeUnit(filepath.Join(extracted, "packaging", "linux", "gryphon.service"), "gryphon"); err != nil {
 			return "", err
 		}
-		if runtimeConfig.DryRun {
-			return identity.Version, nil
-		}
-		err = installFreshGryphon(ctx, extracted)
+		return identity.Version, nil
 	}
 	if err != nil {
 		return "", err

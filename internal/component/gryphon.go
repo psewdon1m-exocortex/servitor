@@ -15,11 +15,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
-	"sync"
-	"syscall"
-	"time"
 	"servitor/internal/releaseauth"
+	"strings"
+	"time"
 
 	"servitor/internal/config"
 	"servitor/internal/hostrelease"
@@ -31,8 +29,6 @@ const gryphonUnit = "/etc/systemd/system/gryphon.service"
 const gryphonManagedUnit = "/etc/exocortex/units/gryphon.service"
 const gryphonControl = "/usr/local/sbin/gryphon"
 const gryphonReleaseTagPrefix = "gryphon-v"
-
-var gryphonUpdateLock sync.Mutex
 
 type gryphonManifest struct {
 	Schema   string `json:"schema"`
@@ -85,24 +81,24 @@ func CheckGryphon(runtimeConfig config.Runtime, headID, currentVersion string) (
 }
 
 func UpdateGryphon(runtimeConfig config.Runtime, headID, version string) error {
-	if !neptuneVersion.MatchString(version) {
-		return errors.New("invalid Gryphon version")
-	}
-	if !gryphonUpdateLock.TryLock() {
-		return errors.New("a Gryphon update is already running")
-	}
-	defer gryphonUpdateLock.Unlock()
-	lock, err := os.OpenFile("/run/exocortex/gryphon-update.lock", os.O_CREATE|os.O_RDWR, 0o600)
+	unlock, err := lockGryphonInstall()
 	if err != nil {
 		return err
 	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.New("a Gryphon update is already running")
+	defer unlock()
+	return updateGryphon(runtimeConfig, headID, version)
+}
+
+func updateGryphon(runtimeConfig config.Runtime, headID, version string) error {
+	if !neptuneVersion.MatchString(version) {
+		return errors.New("invalid Gryphon version")
 	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	if err := requireNoGryphonTransaction(runtimeConfig); err != nil {
+		return err
+	}
 	installedVersion := "0.0.0"
 	if gryphonInstallationComplete() {
+		var err error
 		installedVersion, err = installedGryphonVersion()
 		if err != nil {
 			return err
@@ -175,6 +171,9 @@ func UpdateGryphon(runtimeConfig config.Runtime, headID, version string) error {
 	if err := verifySHA256(archivePath, manifest.SHA256); err != nil {
 		return err
 	}
+	if !runtimeConfig.DryRun && !gryphonInstallationComplete() {
+		return beginFreshGryphon(ctx, runtimeConfig, manifestPath, archivePath)
+	}
 	extracted := filepath.Join(staging, "app")
 	if err := extractGryphonApp(archivePath, extracted, version); err != nil {
 		return err
@@ -184,9 +183,6 @@ func UpdateGryphon(runtimeConfig config.Runtime, headID, version string) error {
 	}
 	if runtimeConfig.DryRun {
 		return nil
-	}
-	if !gryphonInstallationComplete() {
-		return installFreshGryphon(ctx, extracted)
 	}
 	return replaceGryphon(ctx, extracted, version)
 }

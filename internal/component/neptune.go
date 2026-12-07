@@ -90,31 +90,13 @@ func CheckNeptune(runtimeConfig config.Runtime, headID, currentVersion string) (
 	if err != nil {
 		return NeptuneReleaseCheck{}, err
 	}
-	owner, repository, err := githubRepository(source.Repository)
-	if err != nil {
-		return NeptuneReleaseCheck{}, err
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("https://api.github.com/repos/%s/%s/releases?per_page=100", owner, repository), nil)
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "exocortex-updater")
-	response, err := (&http.Client{Timeout: 30 * time.Second}).Do(request)
+	candidate, err := releasesemver.Discover(ctx, source.Repository, "neptune", currentVersion)
 	if err != nil {
 		return NeptuneReleaseCheck{}, err
 	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return NeptuneReleaseCheck{}, fmt.Errorf("GitHub Neptune releases returned HTTP %d", response.StatusCode)
-	}
-	var releases []githubRelease
-	if err := json.NewDecoder(io.LimitReader(response.Body, 4*1024*1024)).Decode(&releases); err != nil {
-		return NeptuneReleaseCheck{}, err
-	}
-	available := latestQualifiedReleaseVersion(releases, neptuneReleaseTagPrefix)
-	result := NeptuneReleaseCheck{InstalledVersion: currentVersion, AvailableVersion: available}
-	result.UpdateAvailable = available != "" && compareVersion(available, currentVersion) > 0
-	return result, nil
+	return NeptuneReleaseCheck{InstalledVersion: currentVersion, AvailableVersion: candidate.AvailableVersion, UpdateAvailable: candidate.UpdateAvailable}, nil
 }
 
 func InstallLatestNeptune(runtimeConfig config.Runtime, headID string) (string, error) {

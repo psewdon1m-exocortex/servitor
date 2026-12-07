@@ -108,7 +108,7 @@ func VerifyDownloaded(ctx context.Context, client *http.Client, manifestPath, si
 	if err := VerifyBytes(manifest, envelope, key); err != nil {
 		return err
 	}
-	if service == "mastermind" {
+	if service == "mastermind" || service == "gryphon" {
 		return os.WriteFile(manifestPath+".sig.json", envelope, 0600)
 	}
 	return nil

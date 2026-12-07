@@ -271,6 +271,7 @@ updater neptune install [--head <id>]
 updater neptune install --bundle <signed-helper-directory>
 updater gryphon install [--head <id>]
 updater gryphon install --bundle <signed-helper-directory>
+updater gryphon repair
 updater gryphon link --head <id>
 updater neptune enroll --head <id> --project <id> --export-url <loopback-url>
 updater neptune doctor
@@ -282,6 +283,11 @@ the optional `--head` on the CLI `gryphon install` also provisions that client
 after host installation. Adapter registration and the owner's one-time
 `/link CODE` pairing occur only in the root TUI. Host TUI install/check/update
 operations need no head selection.
+
+An interrupted first Gryphon installation retains the signed candidate and
+blocks another install or update. After correcting the systemd failure, run
+`sudo servitor gryphon repair` to resume that candidate and verify its admin
+socket and installed version.
 
 `neptune install` bootstraps the host-wide daemon from the newest Linux release
 allowed by the already trusted, signed Neptune manifest when it is absent and

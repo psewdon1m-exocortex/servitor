@@ -1,6 +1,19 @@
-# Updater terminal console
+# Servitor terminal console
 
-## Scope and decision
+## Operations
+
+Open `sudo servitor tui` on the Linux host. The Servitor entry shows the
+running version, its Kernel connection and the configured release source.
+**Servitor → Backup worker** opens the integrated worker's status and actions.
+The owning service sets its backup schedule in Settings → Backup. Saturn
+records the applied schedule and the results.
+
+For existing installations, use the [Servitor migration guide](SERVITOR-MIGRATION.md)
+before changing the backup worker or the host package. The restricted Window
+account still uses the executable allowed by its installed sudoers rule.
+
+## Original implementation decision
+
 
 The operator requested an Updater-bundled, arrow-key console for Updater,
 Neptune and Gryphon, later extended by the accepted Wyvern integration plan. The console
@@ -214,7 +227,7 @@ Servitor release path, open an SSH PTY, and run `sudo servitor tui`. The daemon
 provides the private socket; starting the UI alone does not upgrade an older
 daemon. Add `--no-color` for monochrome rendering.
 
-Saturn origin resolution uses Updater’s own Kernel Register by default. The normal recovery registration form contains only the service’s setup code. Its machine principal requires exactly `services.saturn.sni` and `services.saturn.port` for that lookup; a missing grant returns HTTP 403. The separate **Advanced: recovery Saturn origin override** action accepts an explicit HTTPS origin. A saved origin is used only when Kernel is unavailable, never after an authorization denial or invalid reachable Register. Restore accepts a key file (empty means this host’s key); old scoped archives use the separate legacy passphrase restore action.
+Saturn origin resolution uses Servitor’s own Kernel Register by default. The normal recovery registration form contains only the service’s setup code. Its machine principal requires exactly `services.saturn.sni` and `services.saturn.port` for that lookup; a missing grant returns HTTP 403. The separate **Advanced: recovery Saturn origin override** action accepts an explicit HTTPS origin. A saved origin is used only when Kernel is unavailable, never after an authorization denial or invalid reachable Register. Restore accepts a key file (empty means this host’s key); old scoped archives use the separate legacy passphrase restore action.
 
 A completed **Configure recovery storage** operation proves enrollment only.
 Verify a separate **Create recovery archive** operation reaches COMPLETED and

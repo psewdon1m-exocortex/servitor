@@ -103,6 +103,32 @@ func TestOperatorSnapshotWhitelistsMetadataAndBotCredentials(t *testing.T) {
 	}
 }
 
+func TestOperatorJobShowsPersistedGryphonDiagnostic(t *testing.T) {
+	s := operatorFixture(t)
+	now := time.Now().UTC()
+	failure := model.GryphonFailure{Stage: "register", HTTPStatus: 502, Code: "kernel_http_403"}
+	job := model.Job{
+		ID: "gryphon-diagnostic", RequestID: "test-gryphon-request-123", Service: "gryphon-bot", State: "FAILED",
+		GryphonFailure: &failure, Message: "private-value", CreatedAt: now, UpdatedAt: now, FinishedAt: &now,
+	}
+	if err := s.Store.Save(job); err != nil {
+		t.Fatal(err)
+	}
+	stored, ok := s.Store.Get(job.ID)
+	if !ok {
+		t.Fatal("job was not persisted")
+	}
+	view := operatorJob(stored)
+	if view.ID != job.ID || view.RequestID != job.RequestID || !view.Finished ||
+		view.Summary != "Gryphon bot registration failed (HTTP 502, kernel_http_403)" {
+		t.Fatalf("unexpected operator job: %+v", view)
+	}
+	stored.GryphonFailure.Code = "private-raw-code"
+	if view := operatorJob(stored); view.Summary != "Gryphon bot registration failed (HTTP 502)" {
+		t.Fatalf("unsafe diagnostic reached operator job: %s", view.Summary)
+	}
+}
+
 func TestSharedGryphonUpdateDoesNotExposeAnArbitraryReleaseService(t *testing.T) {
 	now := time.Now().UTC()
 	job := operatorJob(model.Job{ID: "gryphon-update-1", HeadID: "chronos", Service: "gryphon-update", State: "COMPLETED", CreatedAt: now, UpdatedAt: now})

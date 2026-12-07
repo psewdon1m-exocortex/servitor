@@ -315,6 +315,11 @@ func operatorJob(job model.Job) console.Job {
 		}
 	case "FAILED":
 		summary = "Operation failed; check component diagnostics and configuration"
+		if job.Service == "gryphon-bot" && job.GryphonFailure != nil {
+			if detail := component.GryphonFailureSummary(*job.GryphonFailure); detail != "" {
+				summary = detail
+			}
+		}
 	case "ROLLED_BACK":
 		summary = "Previous version restored"
 	case "ROLLBACK_FAILED":

@@ -63,6 +63,10 @@ func (s Server) operatorGryphonBot(w http.ResponseWriter, action console.Action)
 	job.FinishedAt = &job.UpdatedAt
 	if err != nil {
 		job.State, job.Message = "FAILED", err.Error()
+		var diagnostic *component.GryphonError
+		if errors.As(err, &diagnostic) {
+			job.GryphonFailure = &diagnostic.Failure
+		}
 	} else {
 		job.State, job.Message = "COMPLETED", "Bot registered; send the pairing command in Telegram"
 		if pairing.Command == "" {

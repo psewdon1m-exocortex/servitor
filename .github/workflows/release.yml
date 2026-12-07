@@ -1,9 +1,10 @@
-name: Release Servitor transition
+name: Release Servitor
 
 on:
   push:
     tags:
       - 'updater-v*'
+      - 'servitor-v*'
 
 permissions:
   contents: read
@@ -19,6 +20,10 @@ jobs:
     needs: quality-gate
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    env:
+      SERVITOR_RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -38,14 +43,20 @@ jobs:
         with:
           global-json-file: backup/global.json
       - name: Require exact tag at current main and no existing release
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^updater-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
-          [[ "$GITHUB_REF_NAME" != updater-v0.0.0 ]]
+          [[ "$GITHUB_REF_NAME" =~ ^(servitor|updater)-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version="${GITHUB_REF_NAME#*-v}"
+          [[ "$version" != 0.0.0 ]]
           [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
           status="$(curl -sS -L -o /dev/null -w '%{http_code}' --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME")"
           [[ "$status" == 404 ]] || { echo "Release exists or GitHub returned HTTP $status" >&2; exit 1; }
+          printf 'version=%s\n' "$version" | tee -a "$GITHUB_OUTPUT" >> "$GITHUB_ENV"
       - name: Build the qualification candidate without the production signer
         env:
           WYVERN_RELEASE_PUBLIC_KEY: ${{ vars.WYVERN_RELEASE_PUBLIC_KEY }}
@@ -63,12 +74,12 @@ jobs:
           printf '%s\n' "$WYVERN_RELEASE_PUBLIC_KEY" > "$RUNNER_TEMP/wyvern.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/wyvern.pem" -noout
           export WYVERN_RELEASE_PUBLIC_KEY_FILE="$RUNNER_TEMP/wyvern.pem"
-          bash scripts/build-release.sh "${GITHUB_REF_NAME#updater-v}" candidate-artifacts
+          bash scripts/build-release.sh "$version" candidate-artifacts
           for platform in linux-amd64 linux-arm64; do
-            bash scripts/build-servitor-payload.sh "${GITHUB_REF_NAME#updater-v}" "$platform" candidate-artifacts
+            bash scripts/build-servitor-payload.sh "$version" "$platform" candidate-artifacts
           done
           python3 scripts/test-legacy-installer.py \
-            "candidate-artifacts/updater-${GITHUB_REF_NAME#updater-v}-install.tar.gz" \
+            "candidate-artifacts/updater-$version-install.tar.gz" \
             release-trust/window.pem
       - name: Qualify adoption and rollback under native systemd
         shell: bash
@@ -82,7 +93,7 @@ jobs:
           done
           printf '%s\n' isolated-servitor-systemd-fixture | sudo tee /etc/servitor-qa-id >/dev/null
           sudo bash scripts/test-systemd-adoption.sh "$legacy" \
-            "candidate-artifacts/servitor-${GITHUB_REF_NAME#updater-v}-linux-amd64.tar.gz" release-trust/neptune.pem
+            "candidate-artifacts/servitor-$version-linux-amd64.tar.gz" release-trust/neptune.pem
       - name: Evaluate every Part 12 ID before signing credentials
         shell: bash
         run: |
@@ -108,6 +119,9 @@ jobs:
     needs: pre-signing
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      version: ${{ needs.pre-signing.outputs.version }}
+      SERVITOR_RELEASE_TAG: ${{ github.ref_name }}
     environment: release
     permissions:
       contents: write
@@ -153,11 +167,11 @@ jobs:
           export WYVERN_RELEASE_PUBLIC_KEY_FILE="$RUNNER_TEMP/wyvern.pem"
           node scripts/sign-release.mjs --export-public-key release-artifacts/updater.pem
           printf '%s  %s\n' 5bb6d75e1fe2ddc400501723ce27f1de00e80119943fbe90b08952a61f1e6ca4 release-artifacts/updater.pem | sha256sum -c -
-          bash scripts/build-release.sh "${GITHUB_REF_NAME#updater-v}"
+          bash scripts/build-release.sh "$version"
           cp candidate-artifacts/servitor-*.tar.gz candidate-artifacts/servitor-*.tar.gz.sha256 \
             candidate-artifacts/servitor-release-*.json release-artifacts/
           python3 scripts/test-legacy-installer.py \
-            "release-artifacts/updater-${GITHUB_REF_NAME#updater-v}-install.tar.gz" \
+            "release-artifacts/updater-$version-install.tar.gz" \
             release-trust/window.pem
       - name: Sign manifest and generate exact bootstrap
         env:
@@ -167,7 +181,7 @@ jobs:
           node scripts/sign-release.mjs release-artifacts/updater-release.json \
             release-artifacts/servitor-release-linux-amd64.json release-artifacts/servitor-release-linux-arm64.json
           node scripts/build-bootstrap.mjs bootstrap.sh release-artifacts/updater.pem \
-            release-artifacts/bootstrap.sh "${GITHUB_REF_NAME#updater-v}"
+            release-artifacts/bootstrap.sh "$version" "$GITHUB_REF_NAME"
           sh -n release-artifacts/bootstrap.sh
       - name: Verify signature and candidate byte identity
         run: >-
@@ -198,7 +212,7 @@ jobs:
           [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
           gh release create "$GITHUB_REF_NAME" release-artifacts/* \
             --verify-tag --draft --latest=false --generate-notes \
-            --title "Servitor ${GITHUB_REF_NAME#updater-v} transition"
+            --title "Servitor $version"
       - name: Compare draft downloads
         env:
           GH_TOKEN: ${{ github.token }}

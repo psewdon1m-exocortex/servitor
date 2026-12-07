@@ -17,7 +17,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
-TAG = re.compile(r"updater-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")
+TAG = re.compile(r"(?:servitor|updater)-v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\Z")
 ROW = re.compile(r"^\| \*\*([A-Z]+-[0-9]+)\*\* \| (.+) \| (.+) \|\s*$")
 
 
@@ -101,11 +101,12 @@ def classify(policy: dict, ids: list[str], final: bool, run_url: str) -> list[di
 
 
 def version(tag: str, revision: str, main_revision: str) -> str:
-    if not TAG.fullmatch(tag) or tag == "updater-v0.0.0":
-        stop("Updater release tag is not exact stable updater-vMAJOR.MINOR.PATCH")
+    match = TAG.fullmatch(tag)
+    if not match or match[1] == "0.0.0":
+        stop("Servitor requires an exact stable servitor-v or updater-v release tag")
     if not COMMIT.fullmatch(revision) or revision != main_revision:
-        stop("Updater release tag does not point at current main")
-    return tag.removeprefix("updater-v")
+        stop("Servitor release tag does not point at current main")
+    return match[1]
 
 
 def archive_parts(archive: pathlib.Path) -> tuple[bytes, bytes]:
@@ -131,12 +132,12 @@ def candidate_values(artifacts: pathlib.Path, release_version: str) -> dict[str,
     return checksums
 
 
-def verify_signed(artifacts: pathlib.Path, release_version: str, candidate: dict) -> None:
+def verify_signed(artifacts: pathlib.Path, release_version: str, tag: str, candidate: dict) -> None:
     manifest = artifacts / "updater-release.json"
     envelope = load(artifacts / "updater-release.json.sig.json")
     data = load(manifest)
-    repository = os.getenv("GITHUB_REPOSITORY", "psewdon1m-exocortex/updater")
-    base = f"https://github.com/{repository}/releases/download/updater-v{release_version}"
+    repository = os.getenv("GITHUB_REPOSITORY", "psewdon1m-exocortex/servitor")
+    base = f"https://github.com/{repository}/releases/download/{tag}"
     archive_name = f"updater-{release_version}-install.tar.gz"
     if data != {
         "schema_version": 1,
@@ -169,8 +170,8 @@ def verify_signed(artifacts: pathlib.Path, release_version: str, candidate: dict
         if result.returncode:
             stop("Updater release manifest signature failed verification")
     bootstrap = (artifacts / "bootstrap.sh").read_text(encoding="utf-8")
-    if f'version="{release_version}"' not in bootstrap or base64.b64encode(public.read_bytes()).decode() not in bootstrap or "__UPDATER_BOOTSTRAP_" in bootstrap or "PRIVATE KEY" in bootstrap:
-        stop("Updater bootstrap does not embed the exact signer and version")
+    if f'version="{release_version}"' not in bootstrap or f'release_tag="{tag}"' not in bootstrap or base64.b64encode(public.read_bytes()).decode() not in bootstrap or "__UPDATER_BOOTSTRAP_" in bootstrap or "PRIVATE KEY" in bootstrap:
+        stop("Servitor bootstrap does not embed the exact signer, tag and version")
     for path in artifacts.iterdir():
         if path.is_file() and b"-----BEGIN PRIVATE KEY-----" in path.read_bytes():
             stop(f"Private signer leaked into artifact {path.name}")
@@ -194,12 +195,13 @@ def main() -> None:
     if policy.get("schema") != "exocortex.updater.known-problems-policy.v1":
         stop("Unsupported Updater known-problems policy")
     ids = catalog_ids(policy, args.docs)
-    run_url = f"https://github.com/{os.getenv('GITHUB_REPOSITORY', 'psewdon1m-exocortex/updater')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}" if os.getenv("GITHUB_RUN_ID") else ""
+    run_url = f"https://github.com/{os.getenv('GITHUB_REPOSITORY', 'psewdon1m-exocortex/servitor')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}" if os.getenv("GITHUB_RUN_ID") else ""
     classify(policy, ids, False, run_url)
     if args.phase == "lint":
         print(f"Pinned Part 12 catalog lint passed: {len(ids)} active IDs classified")
         return
     release_version = version(args.tag, args.revision, args.main_revision or args.revision)
+    service = "servitor" if args.tag.startswith("servitor-v") else "updater"
     if args.phase == "pre":
         if not args.artifacts or not args.candidate or not args.report:
             stop("Pre-signing gate needs candidate artifacts and output paths")
@@ -207,7 +209,7 @@ def main() -> None:
         args.candidate.write_text(json.dumps(candidate, indent=2) + "\n", encoding="utf-8")
         report = {
             "schema_version": 1,
-            "service": "updater",
+            "service": service,
             "revision": args.revision,
             "release_tag": args.tag,
             "catalog_repository": policy["catalog_repository"],
@@ -222,9 +224,9 @@ def main() -> None:
     if not args.artifacts or not args.candidate or not args.pre_report:
         stop("Signed gate needs candidate metadata and pre-signing report")
     previous = load(args.pre_report)
-    if previous.get("service") != "updater" or previous.get("revision") != args.revision or previous.get("release_tag") != args.tag or previous.get("catalog_sha256") != policy["catalog_sha256"] or previous.get("checks") != classify(policy, ids, False, run_url):
+    if previous.get("service") != service or previous.get("revision") != args.revision or previous.get("release_tag") != args.tag or previous.get("catalog_sha256") != policy["catalog_sha256"] or previous.get("checks") != classify(policy, ids, False, run_url):
         stop("Updater pre-signing report is stale or incomplete")
-    verify_signed(args.artifacts, release_version, load(args.candidate))
+    verify_signed(args.artifacts, release_version, args.tag, load(args.candidate))
     if args.phase == "verify":
         print("Updater signed release matches the candidate and exact release manifest")
         return

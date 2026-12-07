@@ -14,6 +14,20 @@ type discoveryTransport func(*http.Request) (*http.Response, error)
 
 func (f discoveryTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+func TestServitorDiscoveryUsesBothTagFamilies(t *testing.T) {
+	previous := http.DefaultClient
+	t.Cleanup(func() { http.DefaultClient = previous })
+	http.DefaultClient = &http.Client{Transport: discoveryTransport(func(*http.Request) (*http.Response, error) {
+		body := `[{"tag_name":"updater-v0.6.25"},{"tag_name":"servitor-v0.6.25"},
+			{"tag_name":"updater-v0.6.24"},{"tag_name":"servitor-v0.6.26","prerelease":true}]`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	got, err := Discover(context.Background(), "https://github.com/example/servitor", "updater", "0.6.24")
+	if err != nil || got.Tag != "servitor-v0.6.25" || !got.UpdateAvailable || got.Component != "updater" {
+		t.Fatalf("operator discovery did not select the canonical Servitor tag: %+v, %v", got, err)
+	}
+}
+
 func TestNeptuneDiscoveryRequiresSignedLinuxAssetsForTheHost(t *testing.T) {
 	previous := http.DefaultClient
 	t.Cleanup(func() { http.DefaultClient = previous })

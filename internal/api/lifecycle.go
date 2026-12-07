@@ -24,7 +24,7 @@ var lifecycleStart sync.Mutex
 
 func (s Server) lifecycle(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/lifecycle/updater-self-update", func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, 403, errors.New("Update Updater with sudo updater tui"))
+		writeError(w, 403, errors.New("Update Servitor with sudo servitor tui"))
 	})
 	for _, kind := range []string{"gryphon-initialization", "neptune-installation", "wyvern-installation", "window-installation"} {
 		mux.HandleFunc("POST /v1/lifecycle/"+kind, func(w http.ResponseWriter, r *http.Request) {

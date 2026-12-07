@@ -15,3 +15,29 @@ func TestSelfUpdateUsesExactStableSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestServitorReleaseTagTransition(t *testing.T) {
+	catalog := []githubRelease{
+		{TagName: "servitor-v0.6.25"},
+		{TagName: "updater-v0.6.25"},
+		{TagName: "updater-v0.6.24"},
+		{TagName: "servitor-v0.6.27", Prerelease: true},
+		{TagName: "servitor-v0.6.28", Draft: true},
+		{TagName: "servitor-v0.6.29-rc.1"},
+	}
+	for request, expected := range map[string]string{
+		"":                 "servitor-v0.6.25",
+		"0.6.25":           "servitor-v0.6.25",
+		"updater-v0.6.25":  "updater-v0.6.25",
+		"updater-v0.6.24":  "updater-v0.6.24",
+		"servitor-v0.6.25": "servitor-v0.6.25",
+	} {
+		picked := selectRelease(catalog, request)
+		if picked == nil || picked.TagName != expected {
+			t.Errorf("selectRelease(%q) = %+v, want %s", request, picked, expected)
+		}
+	}
+	if picked := selectRelease([]githubRelease{{TagName: "servitor-v0.6.25"}, {TagName: "updater-v0.6.26"}}, ""); picked == nil || picked.TagName != "updater-v0.6.26" {
+		t.Fatalf("newer legacy tag lost to an older canonical tag: %+v", picked)
+	}
+}

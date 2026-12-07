@@ -81,7 +81,11 @@ func Discover(ctx context.Context, repository, service, current string) (Candida
 				continue
 			}
 		}
-		if result.AvailableVersion == "" || compareVersion(version, result.AvailableVersion) > 0 {
+		preferred := result.AvailableVersion == "" || compareVersion(version, result.AvailableVersion) > 0
+		if service == "updater" || service == "servitor" {
+			preferred = PreferServitorTag(item.Tag, result.Tag)
+		}
+		if preferred {
 			result.AvailableVersion = version
 			result.Tag = item.Tag
 			result.ReleaseURL = item.URL
@@ -101,7 +105,7 @@ func releaseMetadata(ctx context.Context, endpoint string) ([]byte, error) {
 			return nil, err
 		}
 		request.Header.Set("Accept", "application/vnd.github+json")
-		request.Header.Set("User-Agent", "exocortex-updater")
+		request.Header.Set("User-Agent", "exocortex-servitor")
 		response, err := http.DefaultClient.Do(request)
 		if err != nil {
 			if attempt < 2 && ctx.Err() == nil {

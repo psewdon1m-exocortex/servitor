@@ -410,7 +410,7 @@ func (s Server) operatorAction(w http.ResponseWriter, r *http.Request) {
 		}
 		payload = lifecycleRequest{HeadID: head.ID, RequestID: action.RequestID}
 	case "enroll":
-		path = "/v1/components/neptune-linux/initialize"
+		path = "/v1/components/servitor-backup/initialize"
 		payload = model.NeptuneInitializationRequest{RequestID: action.RequestID, HeadID: head.ID, ProjectID: head.Service, ExportURL: action.ExportURL, EnrollmentCode: action.SetupCode}
 	}
 	if path == "" {

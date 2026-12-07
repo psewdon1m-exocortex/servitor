@@ -5,11 +5,16 @@ version="${1:?version is required}"
 output="${2:-release-artifacts}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repository="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+tag="${SERVITOR_RELEASE_TAG:-updater-v$version}"
 
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || {
   echo "Version must be semantic, for example 1.2.3" >&2
   exit 2
 }
+if [[ "$tag" != "servitor-v$version" && "$tag" != "updater-v$version" ]]; then
+  echo "Release tag must identify the exact Servitor version" >&2
+  exit 2
+fi
 
 mkdir -p "$root/$output"
 public_key="${RELEASE_PUBLIC_KEY_FILE:-$root/$output/updater.pem}"
@@ -88,11 +93,11 @@ cat > "$root/$output/updater-release.json" <<EOF
   "service": "updater",
   "version": "$version",
   "binary": {
-    "url": "https://github.com/${repository}/releases/download/updater-v${version}/updater-linux-amd64",
+    "url": "https://github.com/${repository}/releases/download/${tag}/updater-linux-amd64",
     "sha256": "$binary_sha"
   },
   "installer": {
-    "url": "https://github.com/${repository}/releases/download/updater-v${version}/updater-${version}-install.tar.gz",
+    "url": "https://github.com/${repository}/releases/download/${tag}/updater-${version}-install.tar.gz",
     "sha256": "$installer_sha"
   }
 }

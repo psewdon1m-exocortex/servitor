@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -48,8 +47,6 @@ type githubRelease struct {
 	} `json:"assets"`
 }
 
-var versionPattern = regexp.MustCompile(`^updater-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$`)
-
 func Run(runtime config.Runtime, headID string) error { return RunVersion(runtime, headID, "") }
 
 func RunVersion(runtime config.Runtime, headID, requestedVersion string) error {
@@ -79,7 +76,7 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 	apiURL := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases?per_page=100", parts[0], strings.TrimSuffix(parts[1], ".git"))
 	request, _ := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "updater-self-update")
+	request.Header.Set("User-Agent", "servitor-self-update")
 	response, err := client.Do(request)
 	if err != nil {
 		return err
@@ -94,8 +91,9 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 	}
 	selected := selectRelease(releases, requestedVersion)
 	if selected == nil {
-		return errors.New("no updater-v* release is available")
+		return errors.New("no stable Servitor release matches the request")
 	}
+	expectedVersion, _ := release.ServitorTagVersion(selected.TagName)
 	asset := func(name string) string {
 		for _, item := range selected.Assets {
 			if item.Name == name {
@@ -106,7 +104,7 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 	}
 	manifestURL := asset("updater-release.json")
 	if manifestURL == "" {
-		return errors.New("updater release manifest is missing")
+		return errors.New("Servitor compatibility manifest is missing")
 	}
 	staging := filepath.Join(runtime.StateDir, "self-update")
 	if err := os.MkdirAll(staging, 0o700); err != nil {
@@ -128,12 +126,11 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 	if err := json.Unmarshal(body, &release); err != nil {
 		return err
 	}
-	expectedVersion := versionPattern.FindStringSubmatch(selected.TagName)[1]
 	if release.SchemaVersion != 1 || release.Service != "updater" || release.Version != expectedVersion {
-		return errors.New("updater release manifest identity mismatch")
+		return errors.New("Servitor release manifest identity mismatch")
 	}
 	if !supportsUpgrade(release.Version, runtime.UpdaterVersion) {
-		return errors.New("refusing an Updater downgrade")
+		return errors.New("refusing a Servitor downgrade")
 	}
 	binaryPath := filepath.Join(staging, "updater.new")
 	if err := download(ctx, client, release.Binary.URL, binaryPath, 64*1024*1024); err != nil {
@@ -279,11 +276,11 @@ func selectRelease(releases []githubRelease, requestedVersion string) *githubRel
 	var selected *githubRelease
 	for index := range releases {
 		item := &releases[index]
-		version := strings.TrimPrefix(item.TagName, "updater-v")
-		if item.Draft || item.Prerelease || !strings.HasPrefix(item.TagName, "updater-v") || !release.Stable(version) || (requestedVersion != "" && version != requestedVersion) {
+		version, ok := release.ServitorTagVersion(item.TagName)
+		if item.Draft || item.Prerelease || !ok || (requestedVersion != "" && version != requestedVersion && item.TagName != requestedVersion) {
 			continue
 		}
-		if selected == nil || release.Upgrade(version, strings.TrimPrefix(selected.TagName, "updater-v")) {
+		if selected == nil || release.PreferServitorTag(item.TagName, selected.TagName) {
 			selected = item
 		}
 	}

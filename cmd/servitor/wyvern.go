@@ -8,9 +8,9 @@ import (
 	"errors"
 	"io"
 	"os"
-	"time"
 	"servitor/internal/component"
 	"servitor/internal/config"
+	"time"
 )
 
 func handleWyvern(runtime config.Runtime, args []string) {
@@ -53,7 +53,9 @@ func handleWyvern(runtime config.Runtime, args []string) {
 		exitIf(wyvernStdin(&input))
 		host, err := config.LoadHost(runtime)
 		exitIf(err)
-		if input.KernelURL != host.KernelURL || input.InstanceID != host.HostID { fatal("Wyvern connection must match the host Kernel machine scope") }
+		if input.KernelURL != host.KernelURL || input.InstanceID != host.HostID {
+			fatal("Wyvern connection must match the host Kernel machine scope")
+		}
 		machineToken, err := config.HostKernelToken(host)
 		exitIf(err)
 		err = (component.WyvernManager{}).Connect(ctx, input.KernelURL, machineToken, input.InstanceID)
@@ -75,7 +77,7 @@ func handleWyvern(runtime config.Runtime, args []string) {
 		link.Token = ""
 		exitIf(err)
 	default:
-		fatal("usage: updater wyvern install --manifest <signed-json> | install --head <id> | link --head <id> | connect < protected-input.json | import-link --head <id> < protected-link.json | export-link --client <id> --service <service> --url <https-url> --output <protected-file> | repair")
+		fatal("usage: servitor wyvern install --manifest <signed-json> | install --head <id> | link --head <id> | connect < protected-input.json | import-link --head <id> < protected-link.json | export-link --client <id> --service <service> --url <https-url> --output <protected-file> | repair")
 	}
 	printJSON(map[string]any{"schema": "exocortex.wyvern.operation.v1", "completed": true})
 }

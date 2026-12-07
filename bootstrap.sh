@@ -4,19 +4,20 @@ umask 077
 
 repository="__UPDATER_BOOTSTRAP_REPOSITORY__"
 version="__UPDATER_BOOTSTRAP_RELEASE_VERSION__"
+release_tag="__UPDATER_BOOTSTRAP_TAG__"
 embedded_public_key_b64="__UPDATER_BOOTSTRAP_PUBLIC_KEY_BASE64__"
 trust_file="${EXOCORTEX_RELEASE_TRUST_FILE:-/etc/exocortex/release-trust/updater.pem}"
 max_manifest_bytes=2097152
 max_installer_bytes=134217728
 
 fail() {
-  printf '%s\n' "updater bootstrap: $*" >&2
+  printf '%s\n' "Servitor bootstrap: $*" >&2
   exit 1
 }
 
 [ "$(id -u)" -eq 0 ] || fail "run as root"
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "invalid embedded release version"
-[ ! -e /usr/local/lib/updater/updater ] && [ ! -e /etc/systemd/system/updater.service ] || fail "Updater is already installed; use 'updater update'"
+[ ! -e /usr/local/lib/updater/updater ] && [ ! -e /etc/systemd/system/updater.service ] || fail "Servitor is already installed. Run 'servitor update'."
 
 if command -v apt-get >/dev/null 2>&1; then
   apt-get update
@@ -32,11 +33,11 @@ printf '%s' "$embedded_public_key_b64" | openssl base64 -d -A >"$work/updater.pe
 openssl pkey -pubin -in "$work/updater.pem" -noout >/dev/null 2>&1 || fail "embedded release key is invalid"
 if [ -e "$trust_file" ]; then
   if [ ! -f "$trust_file" ] || [ -L "$trust_file" ] || ! cmp -s "$work/updater.pem" "$trust_file"; then
-    fail "installed Updater release key differs from this release"
+    fail "installed Servitor release key differs from this release"
   fi
 fi
 
-base="https://github.com/$repository/releases/download/updater-v$version"
+base="https://github.com/$repository/releases/download/$release_tag"
 manifest="$work/updater-release.json"
 signature="$work/updater-release.json.sig.json"
 curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 10 --max-time 120 --max-filesize "$max_manifest_bytes" "$base/updater-release.json" -o "$manifest"
@@ -77,7 +78,7 @@ installer_sha=$(printf '%s\n' "$fields" | sed -n '2p')
 archive="$work/updater.tar.gz"
 curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 10 --max-time 300 --max-filesize "$max_installer_bytes" "$installer_url" -o "$archive"
 actual_sha=$(openssl dgst -sha256 "$archive" | awk '{print $NF}')
-[ "$actual_sha" = "$installer_sha" ] || fail "Updater installer digest mismatch"
+[ "$actual_sha" = "$installer_sha" ] || fail "Servitor installer digest mismatch"
 
 stage="$work/stage"
 python3 - "$archive" "$stage" <<'PYARCHIVE'
@@ -110,9 +111,9 @@ with tarfile.open(archive, "r:gz") as source:
 if seen != expected:
     raise SystemExit("Updater installer is incomplete")
 PYARCHIVE
-cmp -s "$work/updater.pem" "$stage/updater/release-trust/updater.pem" || fail "installer carries a different Updater release key"
+cmp -s "$work/updater.pem" "$stage/updater/release-trust/updater.pem" || fail "installer carries a different Servitor release key"
 
 install -d -o root -g root -m 0755 "$(dirname "$trust_file")"
 [ -f "$trust_file" ] || install -o root -g root -m 0644 "$work/updater.pem" "$trust_file"
 "$stage/updater/install.sh" --install-host "$stage/updater/updater-linux-amd64"
-printf '%s\n' "Updater $version is installed and healthy. Register service heads through their own installers."
+printf '%s\n' "Servitor $version is installed and healthy. Register service heads through their own installers."

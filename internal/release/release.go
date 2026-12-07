@@ -155,6 +155,9 @@ func Resolve(ctx context.Context, repositoryURL, service, requestedVersion, stag
 }
 
 func versionFromServiceTag(service, tag string) (string, bool) {
+	if service == "updater" || service == "servitor" {
+		return ServitorTagVersion(tag)
+	}
 	prefix := service + "-v"
 	if len(tag) <= len(prefix) || !strings.EqualFold(tag[:len(prefix)], prefix) {
 		return "", false

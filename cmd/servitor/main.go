@@ -111,7 +111,7 @@ func main() {
 		printJSON(job)
 	case "register-head":
 		if len(os.Args) != 4 {
-			fatal("usage: updater register-head <id> <env-file>")
+			fatal("usage: servitor register-head <id> <env-file>")
 		}
 		exitIf(config.RegisterHead(runtime.RegistryPath, os.Args[2], os.Args[3]))
 		fmt.Printf("registered head %s\n", os.Args[2])
@@ -162,7 +162,7 @@ func main() {
 			return
 		}
 		if (len(os.Args) != 7 && len(os.Args) != 8) || os.Args[2] != "configure-kernel" || os.Args[3] != "--url" || os.Args[5] != "--token-file" {
-			fatal("usage: updater host configure-kernel --url <https-origin> --token-file <absolute-path> [host-id]")
+			fatal("usage: servitor host configure-kernel --url <https-origin> --token-file <absolute-path> [host-id]")
 		}
 		if os.Geteuid() != 0 {
 			fatal("host configuration requires root")
@@ -188,7 +188,7 @@ func main() {
 		release := acquireHostOperation(runtime, "")
 		defer release()
 		if len(os.Args) != 6 || os.Args[4] != "--key-file" || (os.Args[2] != "export" && os.Args[2] != "restore") {
-			fatal("usage: updater host-recovery export|restore <archive> --key-file <protected-passphrase-file>")
+			fatal("usage: servitor host-recovery export|restore <archive> --key-file <protected-passphrase-file>")
 		}
 		key, err := os.ReadFile(os.Args[5])
 		exitIf(err)
@@ -221,12 +221,12 @@ func main() {
 		if len(os.Args) == 4 && os.Args[2] == "--head" {
 			headID = os.Args[3]
 		} else if len(os.Args) != 2 {
-			fatal("usage: updater update [--head <id>]")
+			fatal("usage: servitor update [--head <id>]")
 		}
 		release := acquireHostOperation(runtime, "")
 		defer release()
 		exitIf(selfupdate.Run(runtime, headID))
-		fmt.Println("updater was updated successfully")
+		fmt.Println("Servitor was updated successfully")
 	case "backup", "neptune":
 		handleNeptune(runtime, os.Args[2:])
 	case "wyvern":
@@ -247,7 +247,7 @@ func main() {
 			break
 		}
 		if len(os.Args) != 5 || os.Args[2] != "install" || os.Args[3] != "--version" {
-			fatal("usage: sudo updater window install --version <exact-version> | pair --key-base64 <public-key-blob>")
+			fatal("usage: sudo servitor window install --version <exact-version> | pair --key-base64 <public-key-blob>")
 		}
 		release := acquireHostOperation(runtime, "")
 		defer release()
@@ -304,7 +304,7 @@ func main() {
 	case "help", "--help", "-h":
 		help()
 	default:
-		fatal("unknown updater command: " + os.Args[1])
+		fatal("unknown servitor command: " + os.Args[1])
 	}
 }
 

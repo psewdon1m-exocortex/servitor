@@ -26,3 +26,16 @@ Servitor 0.6.18 is the first bridge for installed Updater clients and uses
 support and deploying the corresponding Kernel machine policy. Hosts running
 0.6.18 and older consumers still need the legacy reference. The existing
 machine token, Saturn registration and backup state are reused throughout.
+
+## Release tag transition
+
+The bridge is published as `updater-v0.6.24` so hosts on older releases can
+find it through their installed release selector. Its terminal console and
+self-update command accept both stable tag families. They select the newest
+version and prefer `servitor-v` when both tags identify the same version.
+
+Release CI binds the bootstrap, compatibility manifest and evidence to the
+actual Git tag. Existing installer names and signing keys continue to work
+during the bridge. Install the bridge before moving a pinned consumer to the
+new tag family, then qualify the consumer's exact tag, manifests and digests.
+The bridge does not replace any backup state or Saturn registration.

@@ -20,7 +20,7 @@ func (s Server) candidate(headID, kind string) (release.Candidate, error) {
 		current := s.Version
 		sourceKind := kind
 		if kind == "updater" {
-			// Only the repository lookup uses the new name; the protocol and release tags use updater.
+			// Preserve the operator protocol ID for existing consoles.
 			sourceKind = "servitor"
 		} else {
 			var err error

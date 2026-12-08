@@ -1,8 +1,9 @@
 # Update protocol 2 — release preparation
 
-Service bundles require at least the signed **Updater 0.6.3** package. Publish and verify
-that dependency before building service releases; the bundle pin and minimum
-updater version must agree.
+Verify the exact Servitor tag and signed artifact selected by each consuming
+service before building its release. The deployment manifest minimum and the
+installer version must agree. The original protocol 2 introduction used the
+signed Updater 0.6.3 bundle.
 
 ## Operator flow
 
@@ -14,9 +15,8 @@ explicitly confirms that the browser download is saved. A failed or cancelled
 save never starts installation. The ZIP limit is 128 MiB; an oversized export
 fails before any release mutation.
 
-Updater, Neptune, Gryphon and Wyvern have separate host release operations in
-`sudo servitor tui`; a consuming service's Updates panel does not check or
-install them.
+Use `sudo servitor tui` to manage Servitor, the backup worker, Gryphon, Wyvern
+and Window. The application Updates panel manages its own release.
 The panel tracks durable jobs, actual state/error, and indeterminate progress when
 no measured total is available. Reload/restart reconnects by job/request ID and
 server job history. Completion triggers a fresh version check. Helpers installed
@@ -27,18 +27,18 @@ on one host remain shared between its registered heads.
 No pre-update ZIP is retained on the application host. A downloaded archive is
 bound to service, head, exact version, request ID, SHA-256, size and expiry
 (15 minutes) by HMAC with the local head control token. This token never enters
-the browser. Updater independently verifies the receipt, signed release, digests,
+the browser. Servitor independently verifies the receipt, signed release, digests,
 minimum version and actual running version. Downgrade and reinstall are rejected.
 
 During an update, only RAM holds the ZIP for automatic rollback. When a restore
-tool needs a path, Updater uses verified tmpfs and removes the temporary file.
+tool needs a path, Servitor uses verified tmpfs and removes the temporary file.
 After daemon/host restart, use Rollback and upload the original saved ZIP; its
 checksum must match the job. Without that operator copy, automatic recovery after
 restart is unavailable. Keep the ZIP until the release is accepted. The other
-permitted durable backup destination is Saturn through Neptune automatic backup.
+permitted durable backup destination is Saturn through Servitor automatic backup.
 Job/deployment metadata is retained, not ZIP contents or copied .env secrets.
 
-## First transition from protocol 1
+## Historical transition from protocol 1
 
 Publish and verify signed Updater 0.6.0 first; build the new head release with
 that pinned bundle. Existing release tags and trust anchors stay immutable.

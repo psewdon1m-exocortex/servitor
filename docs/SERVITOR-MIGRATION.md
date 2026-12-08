@@ -16,7 +16,18 @@ is only needed for rollback after adoption. Return it to
 
 ## Release and consumer transition
 
-The canonical payload uses `servitor-<version>-<platform>.tar.gz`, the `servitor` CLI and the two Servitor units. The legacy qualified release path remains available for the bridge. Publish and qualify the signed transition before renaming the GitHub repository or changing consumer pins. Switch application installers and deployment manifests together with the new bootstrap. Verify both old pinned inputs and newly published artifacts through the repository rename. Existing Windows Neptune uses its own release repository and update contract.
+The signed `servitor-v0.6.28` release publishes `servitor-<version>-<platform>.tar.gz` for AMD64
+and ARM64. This payload contains `servitor`, `servitor-backupd` and their units.
+The published bootstrap and several consumers still use the separately
+signed compatibility installer `updater-<version>-install.tar.gz`, with
+the same trust anchor. The compatibility installer does not carry the worker
+binary. On a host with an enrolled worker, the adoption command transfers the
+existing worker to the Servitor unit and preserves its registration.
+
+Switch consumers to the canonical payload once the clean install, existing
+worker migration and rollback lanes have been qualified. Keep each exact old
+tag and signed manifest available for older consumers. Hyperion on Windows
+uses its own release repository and update contract.
 
 The host test matrix includes Linux amd64 and arm64. Kernel Register names are switched separately by the operator. Keep the existing keys and access grants usable until the installed bridge can resolve the newly configured source. Existing reports, signed manifests and historic recovery archives preserve their original identities.
 

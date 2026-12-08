@@ -328,6 +328,7 @@ func help() {
 	fmt.Println("  servitor host capabilities")
 	fmt.Println("  servitor host seed-source <component> <https-repository>")
 	fmt.Println("  servitor backup install --payload <signed-servitor-directory>")
+	fmt.Println("  servitor backup upgrade --payload <signed-servitor-directory>")
 	fmt.Println("  servitor backup install [--head <id>]")
 	fmt.Println("  servitor gryphon install [--head <id>]")
 	fmt.Println("  servitor gryphon link --head <id>")
@@ -356,6 +357,13 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		defer cancel()
 		exitIf(migration.InstallBackupPayload(ctx, runtime, args[2]))
 		fmt.Println("Servitor backup worker is healthy")
+		return
+	}
+	if len(args) == 3 && args[0] == "upgrade" && args[1] == "--payload" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		exitIf(migration.UpgradeBackupPayload(ctx, runtime, args[2]))
+		fmt.Println("Servitor backup worker is running the selected signed version")
 		return
 	}
 	if len(args) == 3 && args[0] == "install" && args[1] == "--bundle" {

@@ -71,3 +71,19 @@ actual Git tag. Existing installer names and signing keys continue to work
 during the bridge. Install the bridge before moving a pinned consumer to the
 new tag family, then qualify the consumer's exact tag, manifests and digests.
 The bridge does not replace any backup state or Saturn registration.
+
+## Upgrade the enrolled worker
+
+An enrolled worker managed by `servitor-backup.service` can advance to a
+newer signed Servitor release from the same verified release directory.
+
+```sh
+sudo servitor backup upgrade --payload /path/to/servitor-release
+```
+
+The transaction preserves the existing configuration, project credentials
+and service alias. Servitor replaces the executable and systemd unit together,
+then checks the exact running version and original Saturn client identity. On
+failure it restores both files and verifies the previous worker. After an
+interruption, repeat the upgrade with the signed payload to reconcile the
+recorded replacement. A custom systemd drop-in requires review before upgrade.

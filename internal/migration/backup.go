@@ -44,6 +44,9 @@ type backupTransition struct {
 // The first handoff runs the same executable bytes and leaves all state in place.
 func AdoptBackup(ctx context.Context, runtime config.Runtime, rollback bool) error {
 	return withBackupOperation(ctx, runtime, func(adoption backupAdoption) error {
+		if err := adoption.checkNoPendingBackupUpgrade(); err != nil {
+			return err
+		}
 		return adoption.run(ctx, rollback)
 	})
 }
@@ -141,29 +144,37 @@ func liveHostStateDir(ctx context.Context) (string, error) {
 	return stateDir, nil
 }
 
+type backupHealth struct {
+	Status   string `json:"status"`
+	ClientID string `json:"client_instance_id"`
+	Version  string `json:"version"`
+}
+
 // ReadBackupIdentity checks the worker's compatible health endpoint over its local socket.
 func ReadBackupIdentity(ctx context.Context) (string, error) {
+	health, err := readBackupHealth(ctx)
+	return health.ClientID, err
+}
+
+func readBackupHealth(ctx context.Context) (backupHealth, error) {
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", "/run/neptune/neptuned.sock")
 	}}
 	defer transport.CloseIdleConnections()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://backup.local/v1/health", nil)
 	if err != nil {
-		return "", err
+		return backupHealth{}, err
 	}
 	response, err := (&http.Client{Transport: transport, Timeout: 2 * time.Second}).Do(request)
 	if err != nil {
-		return "", err
+		return backupHealth{}, err
 	}
 	defer response.Body.Close()
-	var result struct {
-		Status   string `json:"status"`
-		ClientID string `json:"client_instance_id"`
-	}
+	var result backupHealth
 	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 65536)).Decode(&result) != nil || result.Status != "ok" || !backupClientID.MatchString(result.ClientID) {
-		return "", errors.New("backup worker has no healthy durable identity")
+		return backupHealth{}, errors.New("backup worker has no healthy durable identity")
 	}
-	return result.ClientID, nil
+	return result, nil
 }
 
 func (a backupAdoption) run(ctx context.Context, rollback bool) (err error) {

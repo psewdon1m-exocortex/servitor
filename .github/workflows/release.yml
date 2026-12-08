@@ -86,6 +86,22 @@ jobs:
           cp "candidate-artifacts/servitor-$version-linux-amd64.tar.gz" \
             candidate-artifacts/servitor-release-linux-amd64.json "$signed_fixture/"
           node scripts/sign-release.mjs "$signed_fixture/servitor-release-linux-amd64.json"
+          mismatched_fixture="$RUNNER_TEMP/mismatched-worker-fixture"
+          mkdir "$mismatched_fixture"
+          python3 - "$signed_fixture" "$mismatched_fixture" <<'PY'
+          import json, pathlib, shutil, sys
+          source, destination = map(pathlib.Path, sys.argv[1:])
+          manifest_path = source / "servitor-release-linux-amd64.json"
+          manifest = json.loads(manifest_path.read_bytes())
+          version = manifest["version"].split(".")
+          version[-1] = str(int(version[-1]) + 1)
+          mismatched_version = ".".join(version)
+          archive = f"servitor-{mismatched_version}-linux-amd64.tar.gz"
+          shutil.copyfile(source / manifest["artifact"], destination / archive)
+          manifest.update(version=mismatched_version, artifact=archive)
+          (destination / manifest_path.name).write_text(json.dumps(manifest), encoding="utf-8")
+          PY
+          node scripts/sign-release.mjs "$mismatched_fixture/servitor-release-linux-amd64.json"
       - name: Qualify adoption and rollback under native systemd
         shell: bash
         run: |
@@ -100,7 +116,7 @@ jobs:
           sudo bash scripts/test-systemd-adoption.sh "$legacy" \
             "candidate-artifacts/servitor-$version-linux-amd64.tar.gz" release-trust/neptune.pem \
             "candidate-artifacts/updater-$version-install.tar.gz" \
-            "$RUNNER_TEMP/signed-worker-fixture"
+            "$RUNNER_TEMP/signed-worker-fixture" "$RUNNER_TEMP/mismatched-worker-fixture"
       - name: Evaluate every Part 12 ID before signing credentials
         shell: bash
         run: |

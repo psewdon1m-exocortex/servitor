@@ -7,6 +7,8 @@ trust=$(realpath "${3:?pinned Neptune trust file required}")
 compatibility=$(realpath "${4:?Servitor compatibility installer required}")
 signed_bundle=${5:-}
 if [[ -n "$signed_bundle" ]]; then signed_bundle=$(realpath "$signed_bundle"); fi
+mismatched_bundle=${6:-}
+if [[ -n "$mismatched_bundle" ]]; then mismatched_bundle=$(realpath "$mismatched_bundle"); fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 if [[ $EUID != 0 || $(cat /proc/1/comm) != systemd || $(cat /etc/servitor-qa-id) != isolated-servitor-systemd-fixture ]]; then
@@ -175,6 +177,33 @@ PY
   [[ $(pid neptune.service) -gt 1 ]]
   sha256sum -c "$temp/state.sha256"
   echo 'Signed worker handoff and rollback preserved the registered project and client identity'
+
+  "$temp/servitor" backup adopt
+  pre_upgrade=$(pid servitor-backup.service)
+  "$temp/servitor" backup upgrade --payload "$signed_bundle"
+  upgraded=$(pid servitor-backup.service)
+  [[ $upgraded -gt 1 && $upgraded != "$pre_upgrade" && $upgraded == "$(pid neptune.service)" ]]
+  project_status >"$temp/upgraded-status.json"
+  cmp "$temp/signed-worker-status.json" "$temp/upgraded-status.json"
+  tar -xOf "$bundle" servitor/systemd/servitor-backup.service | cmp - /etc/systemd/system/servitor-backup.service
+  "$temp/servitor" backup upgrade --payload "$signed_bundle"
+  [[ $upgraded == "$(pid servitor-backup.service)" ]]
+  if [[ -n "$mismatched_bundle" ]]; then
+    if "$temp/servitor" backup upgrade --payload "$mismatched_bundle" >"$temp/mismatched.log" 2>&1; then
+      echo 'Accepted a signed archive whose running worker reported another version' >&2
+      exit 1
+    fi
+    grep -F 'the previous version was restored' "$temp/mismatched.log"
+    project_status >"$temp/upgrade-rollback-status.json"
+    cmp "$temp/upgraded-status.json" "$temp/upgrade-rollback-status.json"
+    tar -xOf "$bundle" servitor/servitor-backupd | cmp - /usr/local/lib/servitor/servitor-backupd
+    tar -xOf "$bundle" servitor/systemd/servitor-backup.service | cmp - /etc/systemd/system/servitor-backup.service
+  fi
+  sha256sum -c "$temp/state.sha256"
+  "$temp/servitor" backup adopt --rollback
+  health
+  sha256sum -c "$temp/state.sha256"
+  echo 'Canonical worker upgrade, idempotence and version-mismatch rollback preserved the existing registration'
 fi
 
 "$temp/servitor" backup adopt

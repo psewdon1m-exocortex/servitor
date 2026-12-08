@@ -26,6 +26,9 @@ type backupInstall struct {
 // legacy worker with the signed replacement, or reuses a healthy Servitor worker.
 func InstallBackupPayload(ctx context.Context, cfg config.Runtime, directory string) error {
 	return withBackupOperation(ctx, cfg, func(adoption backupAdoption) error {
+		if err := adoption.checkNoPendingBackupUpgrade(); err != nil {
+			return err
+		}
 		payload, err := releaseauth.ReadServitorBackupPayload(directory, "/etc/exocortex/release-trust", "linux-"+runtime.GOARCH)
 		if err != nil {
 			return err

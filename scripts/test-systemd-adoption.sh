@@ -162,7 +162,13 @@ if [[ -n "$signed_bundle" ]]; then
   [[ $(pid servitor-backup.service) == "$(pid neptune.service)" ]]
   tar -xOf "$bundle" servitor/servitor-backupd | cmp - /usr/local/lib/servitor/servitor-backupd
   project_status >"$temp/signed-worker-status.json"
-  cmp "$temp/before.json" "$temp/signed-worker-status.json"
+  python3 - "$temp/before.json" "$temp/signed-worker-status.json" "$signed_bundle/servitor-release-linux-amd64.json" <<'PY'
+import json, pathlib, sys
+before, after, manifest = [json.loads(pathlib.Path(path).read_bytes()) for path in sys.argv[1:]]
+assert before.pop('version') == '0.2.2'
+assert after.pop('version') == manifest['version']
+assert before == after, 'Signed worker did not preserve registered project status'
+PY
   sha256sum -c "$temp/state.sha256"
   "$temp/servitor" backup adopt --rollback
   health

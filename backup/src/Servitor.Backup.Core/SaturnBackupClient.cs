@@ -29,7 +29,7 @@ public sealed class SaturnBackupClient(HttpClient httpClient, int chunkSizeBytes
         var capabilities = capabilityJson.RootElement.Deserialize<SaturnBackupCapabilities>(new JsonSerializerOptions(JsonSerializerDefaults.Web))
             ?? throw new InvalidDataException("Saturn returned empty backup capabilities.");
         if (capabilities.Schema != "saturn.backup-ingest.capabilities.v1" || capabilities.ProtocolVersion != 1 || !capabilities.Resumable || capabilities.Checksum != "sha256" || capabilities.MaxChunkBytes < 1)
-            throw new InvalidDataException("Saturn backup capabilities are incompatible with Neptune.");
+            throw new InvalidDataException("Saturn backup capabilities are incompatible with Servitor Backup.");
         var actualChunkSize = Math.Clamp(Math.Min(chunkSizeBytes, capabilities.MaxChunkBytes), 1, 1024 * 1024);
         var encrypted = run.ProjectId == "mastermind" && run.ExportGeneration is not null;
         if (run.ProjectId == "mastermind" && (!encrypted || !capabilities.ArchiveEncryptionDeclaredPerRun))

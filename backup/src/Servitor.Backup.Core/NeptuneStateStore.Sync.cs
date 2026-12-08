@@ -19,7 +19,7 @@ public sealed partial class NeptuneStateStore
         {
             var existing = await version.ExecuteScalarAsync(cancellationToken);
             if (existing is not null && Convert.ToInt32(existing, CultureInfo.InvariantCulture) != SyncStateFormatVersion)
-                throw new InvalidDataException("This Neptune build cannot write the profile's sync state format.");
+                throw new InvalidDataException("This Servitor Backup build cannot write the profile's sync state format.");
         }
         await ExecuteSyncAsync(connection, transaction, """
             CREATE TABLE IF NOT EXISTS sync_state_roots (

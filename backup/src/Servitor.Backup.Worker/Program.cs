@@ -81,7 +81,7 @@ builder.WebHost.ConfigureKestrel(server =>
         File.Delete(options.SocketPath);
         server.ListenUnixSocket(options.SocketPath, listen => listen.Protocols = HttpProtocols.Http1);
     }
-    else throw new PlatformNotSupportedException("Neptune.Linux supports Linux hosts only.");
+    else throw new PlatformNotSupportedException("Servitor Backup supports Linux and Windows hosts.");
 });
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(new ProjectRegistry(options.RegistryPath));

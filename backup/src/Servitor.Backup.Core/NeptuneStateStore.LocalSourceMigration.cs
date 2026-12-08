@@ -59,7 +59,7 @@ public sealed partial class NeptuneStateStore
             if (!actual.ContainsKey("local_source_format")) throw new InvalidDataException("The local source module is incomplete.");
             await using var version = SyncCommand(connection, transaction, "SELECT version FROM local_source_format WHERE singleton=1");
             if (await version.ExecuteScalarAsync(cancellationToken) is not long format || format is not (1 or 2))
-                throw new InvalidDataException("This Neptune build cannot write the local source module format.");
+                throw new InvalidDataException("This Servitor Backup build cannot write the local source module format.");
             // Fixed metadata only; this is not full profile data certification.
             var expected = format==1?LocalSourceSchemaV1:LocalSourceSchema;
             if (actual.Count != expected.Count || expected.Any(pair => !actual.TryGetValue(pair.Key, out var sql)

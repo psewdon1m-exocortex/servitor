@@ -33,7 +33,7 @@ public sealed partial class NeptuneStateStore
             {
                 await using var version = SyncCommand(connection, transaction, "SELECT version FROM sync_state_format WHERE singleton=1");
                 if (await version.ExecuteScalarAsync(cancellationToken) is not long number || number != SyncStateFormatVersion)
-                    throw new InvalidDataException("This Neptune build cannot write the profile's sync state format.");
+                    throw new InvalidDataException("This Servitor Backup build cannot write the profile's sync state format.");
                 await VerifySyncSchemaAsync(connection, transaction, names, cancellationToken);
                 return false;
             }

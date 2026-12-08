@@ -344,7 +344,7 @@ func PublishScopes(ctx context.Context, runtime config.Runtime, archives []Scope
 		return nil, err
 	}
 	if configuration.RecoveryGatewayURL == "" {
-		return nil, errors.New("recovery Gateway is not configured; use updater tui")
+		return nil, errors.New("recovery Gateway is not configured. Use sudo servitor tui")
 	}
 	publisher, err := newGatewayPublisher(ctx, configuration.RecoveryGatewayURL)
 	if err != nil {
@@ -393,7 +393,7 @@ func PublishScope(ctx context.Context, runtime config.Runtime, archive ScopedArc
 		return PublishedArchive{}, err
 	}
 	if configuration.RecoveryGatewayURL == "" {
-		return PublishedArchive{}, errors.New("recovery Gateway is not configured; use updater tui")
+		return PublishedArchive{}, errors.New("recovery Gateway is not configured. Use sudo servitor tui")
 	}
 	publisher, err := newGatewayPublisher(ctx, configuration.RecoveryGatewayURL)
 	if err != nil {

@@ -78,14 +78,14 @@ func managedSystemdUnit(linkPath, expectedTarget string) (string, error) {
 		return "", err
 	}
 	if filepath.Clean(resolved) != filepath.Clean(expectedTarget) {
-		return "", fmt.Errorf("helper unit %s resolves outside the Updater-managed unit directory", linkPath)
+		return "", fmt.Errorf("helper unit %s resolves outside the Servitor-managed unit directory", linkPath)
 	}
 	targetInfo, err := os.Stat(expectedTarget)
 	if err != nil {
 		return "", err
 	}
 	if !targetInfo.Mode().IsRegular() {
-		return "", errors.New("Updater-managed helper unit is not a regular file")
+		return "", errors.New("Servitor-managed helper unit is not a regular file")
 	}
 	return expectedTarget, nil
 }

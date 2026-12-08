@@ -1,53 +1,44 @@
-# Servitor transition releases
+# Releasing Servitor
 
-This document specializes [Part 05 — CI/CD and release
-security](https://github.com/psewdon1m-exocortex/general/blob/main/PART_05_CI_RELEASES_AND_LOCAL_UPDATES.md) for this service. If
-the two documents differ, Part 05 is authoritative.
+The [release standard](https://github.com/psewdon1m-exocortex/general/blob/main/PART_05_CI_RELEASES_AND_LOCAL_UPDATES.md)
+defines CI, signing and local update policy. The [Part 12 catalog](https://github.com/psewdon1m-exocortex/general/blob/main/PART_12_KNOWN_DEPLOYMENT_AND_OPERATIONS_PROBLEMS.md)
+defines the release checks. The workflow publishes a revision-bound
+`known-problems-report.json` with each qualified release.
 
-The [Part 12 known-problem gate](https://github.com/psewdon1m-exocortex/general/blob/main/PART_12_KNOWN_DEPLOYMENT_AND_OPERATIONS_PROBLEMS.md) is also mandatory for every qualified release. Its revision-bound
-`known-problems-report.json` is release evidence, not an optional checklist.
+## Release procedure
 
-The `updater-v0.6.18` bridge retains the established update tag and legacy installer for already installed clients. The same protected workflow publishes RSA-PSS signed Servitor payloads for `linux-amd64` and `linux-arm64`, verifies the candidate bytes and qualifies adoption and rollback under systemd. The existing signing pin authenticates the bridge. See [Migration to Servitor](docs/SERVITOR-MIGRATION.md).
+1. Run `go test ./...` from the repository root and run the backup worker tests
+   with `dotnet test backup/tests/Servitor.Backup.Tests/Servitor.Backup.Tests.csproj -c Release`.
+2. Review the changelog and run source CI on the intended `main` commit.
+3. Push the service-qualified tag `servitor-vX.Y.Z` pointing to that commit.
+4. Wait for the [release workflow](.github/workflows/release.yml). It builds the
+   Linux AMD64 and ARM64 packages, checks adoption and rollback under systemd,
+   and evaluates Part 12 before entering the protected signing environment.
+5. Verify the final signatures, exact asset checksums, qualification report
+   and GitHub latest. The release workflow verifies public downloads before
+   promotion. Release publication and host deployment are independent.
 
-Updater releases use tags in the form `updater-vMAJOR.MINOR.PATCH`. The
-version sequence starts at `0.0.1`. A plain tag such as `v0.0.1` invokes
-verification-only CI and must not publish or mutate a release; only the
-service-qualified `updater-v...` namespace may invoke the release workflow.
+## Release assets and consumers
 
-> Current implementation gap (2026-09-13): `ci.yml` does not yet listen to
-> plain `v*` tags. A separate CI change is required before a plain tag can be
-> used as verification evidence; qualified Updater releases remain gated by the
-> protected release workflow.
+The canonical archives are `servitor-X.Y.Z-linux-amd64.tar.gz` and
+`servitor-X.Y.Z-linux-arm64.tar.gz`. Each has a signed platform manifest and
+SHA-256 checksum. The release also supplies the versioned `bootstrap.sh`
+and publishes Sigstore bundles and build provenance.
 
-1. Run `go test ./...` in `updater/`.
-2. Update the version notes in `CHANGELOG.md`.
-3. Commit the release state and push `updater-vX.Y.Z`.
-4. CI builds a static Linux amd64 binary, Debian package and a self-contained
-   `updater-X.Y.Z-install.tar.gz` consumed by Kernel and Perimetr release jobs.
-   The protected signing job reads Updater's private release key only from
-   GitHub Secrets, signs `updater-release.json`, derives the public counterpart
-   and embeds only that public key in the versioned standalone `bootstrap.sh`.
-   CI verifies that bootstrap can create
-   `/etc/exocortex/release-trust/updater.pem` and reject a bad manifest before
-   it publishes the installer. That signed installer also carries the pinned
-   public Neptune and Gryphon keys used by typed helper installs and the public
-   Wyvern key used by typed Adapter installs. CI publishes SHA-256 files,
-   keyless Sigstore bundles and build provenance. No private key
-   or trust-on-first-use key downloaded beside a manifest is accepted.
-5. Verify the GitHub release before using `updater update`.
+The compatibility installer `updater-X.Y.Z-install.tar.gz` and its
+`updater-release.json` manifest retain their original signed names. The public
+trust anchor remains `/etc/exocortex/release-trust/updater.pem`. The signing
+identity comes from the protected release environment. Consumers verify the
+pinned trust anchor, exact tag and digest before bundling an artifact.
+The archived `updater-release.json.sigstore.json` assets support older
+bootstrap and self-update clients.
 
-Kernel Register must contain `repositories.updater.url`. The updater
-self-update resolves only `updater-v*` tags and the
-`updater-release.json` asset. It never follows a mutable branch.
+Publish Servitor before releasing dependent packages that pin its artifacts.
+Use the signed canonical worker for new consumers. Follow
+[the migration guide](docs/SERVITOR-MIGRATION.md) for existing workers,
+Saturn registration continuity and historical compatibility assets.
 
-Do not remove `updater-release.json.sigstore.json`: Updater 0.1.x requires that
-bundle to verify the release before it can self-update to 0.2.x. Current
-Updater versions use HTTPS, checksums and immutable digests after that bridge.
-
-Publish Updater before a Kernel or Perimetr release that pins it. Head-service
-CI downloads the bundle from this repository and verifies its SHA-256 before
-including it in a Compose bundle.
-
-The release bootstrap also creates Updater's separate mode-`0600`
-`/etc/exocortex/updater/.env`. Do not distribute release trust with `scp`, a
-manual fingerprint ceremony or a public key downloaded beside the manifest.
+Servitor resolves the repository through `repositories.servitor.url`.
+Installed transition clients can fall back to `repositories.updater.url`.
+Keep established Register grants usable during the transition. Use
+`sudo servitor tui` for the current update workflow.

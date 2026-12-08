@@ -163,7 +163,7 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 		return err
 	}
 	if output, err := exec.CommandContext(ctx, binaryPath, "version").Output(); err != nil || strings.TrimSpace(string(output)) != release.Version {
-		return errors.New("signed Updater binary version does not match its manifest")
+		return errors.New("signed Servitor binary version does not match its manifest")
 	}
 	if runtime.DryRun {
 		return nil
@@ -198,7 +198,7 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 		return errors.Join(os.Rename(previous, executable), restoreUnit(), exec.Command("systemctl", "restart", "updater.service").Run())
 	}
 	if output, err := exec.CommandContext(ctx, "systemctl", "restart", "updater.service").CombinedOutput(); err != nil {
-		return errors.Join(fmt.Errorf("updater restart failed: %s", strings.TrimSpace(string(output))), rollback())
+		return errors.Join(fmt.Errorf("Servitor restart failed: %s", strings.TrimSpace(string(output))), rollback())
 	}
 	for attempt := 0; attempt < 20; attempt++ {
 		var status map[string]interface{}
@@ -209,7 +209,7 @@ func applyVersion(runtime config.Runtime, repositoryURL string, head config.Head
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return errors.Join(errors.New("updated Updater did not become healthy; restoring previous binary and unit"), rollback())
+	return errors.Join(errors.New("updated Servitor did not become healthy; restoring previous binary and unit"), rollback())
 }
 
 func supportsUpgrade(candidate, current string) bool {
@@ -259,7 +259,7 @@ func verify(path, expected string) error {
 	actual := hex.EncodeToString(hash.Sum(nil))
 	expected = strings.ToLower(strings.TrimPrefix(expected, "sha256:"))
 	if actual != expected {
-		return errors.New("updater binary checksum mismatch")
+		return errors.New("Servitor binary checksum mismatch")
 	}
 	return nil
 }

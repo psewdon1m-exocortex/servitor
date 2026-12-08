@@ -193,7 +193,7 @@ func (s Server) Handler() http.Handler {
 		decoder := json.NewDecoder(request.Body)
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&payload); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid Neptune agent update request: %w", err))
+			writeError(w, http.StatusBadRequest, fmt.Errorf("invalid Neptune Linux compatibility update request: %w", err))
 			return
 		}
 		if err := authorizeNeptuneAgent(request); err != nil {
@@ -214,10 +214,10 @@ func (s Server) Handler() http.Handler {
 		writeError(w, http.StatusForbidden, errors.New("Check backup worker updates with sudo servitor tui"))
 	})
 	mux.HandleFunc("POST /v1/components/gryphon-linux/update", func(w http.ResponseWriter, request *http.Request) {
-		writeError(w, http.StatusForbidden, errors.New("Update the shared Gryphon gateway with updater tui"))
+		writeError(w, http.StatusForbidden, errors.New("Update the shared Gryphon gateway with sudo servitor tui"))
 	})
 	mux.HandleFunc("POST /v1/components/gryphon-linux/check", func(w http.ResponseWriter, request *http.Request) {
-		writeError(w, http.StatusForbidden, errors.New("Check shared Gryphon releases with updater tui"))
+		writeError(w, http.StatusForbidden, errors.New("Check shared Gryphon releases with sudo servitor tui"))
 	})
 	mux.HandleFunc("POST /v1/jobs/{id}/rollback", func(w http.ResponseWriter, request *http.Request) {
 		existing, ok := s.Store.Get(request.PathValue("id"))
@@ -255,7 +255,7 @@ func (s Server) authorize(request *http.Request, headID string) error {
 	}
 	if len(provided) != len(head.ControlToken) ||
 		subtle.ConstantTimeCompare([]byte(provided), []byte(head.ControlToken)) != 1 {
-		return errors.New("invalid updater control token")
+		return errors.New("invalid Servitor control token")
 	}
 	return nil
 }
@@ -267,12 +267,12 @@ func authorizeNeptuneAgent(request *http.Request) error {
 	}
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return errors.New("Neptune updater bridge is not configured")
+		return errors.New("Neptune Linux compatibility bridge is not configured")
 	}
 	expected := strings.TrimSpace(string(body))
 	provided := request.Header.Get("X-Neptune-Updater-Token")
 	if len(provided) != len(expected) || subtle.ConstantTimeCompare([]byte(provided), []byte(expected)) != 1 {
-		return errors.New("invalid Neptune updater bridge token")
+		return errors.New("invalid Neptune Linux compatibility bridge token")
 	}
 	return nil
 }
@@ -290,12 +290,12 @@ func (s Server) ListenAndServe() error {
 		if dialErr == nil {
 			_ = existing.Close()
 			return fmt.Errorf(
-				"another updater is already listening on %s",
+				"another Servitor instance is already listening on %s",
 				s.Runtime.SocketPath,
 			)
 		}
 		if removeErr := os.Remove(s.Runtime.SocketPath); removeErr != nil {
-			return fmt.Errorf("remove stale updater socket: %w", removeErr)
+			return fmt.Errorf("remove stale Servitor socket: %w", removeErr)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -350,7 +350,7 @@ func withLocalHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet, noimageindex")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if request.Host != "updater.local" && request.Host != "" {
-			writeError(w, http.StatusBadRequest, errors.New("invalid updater host"))
+			writeError(w, http.StatusBadRequest, errors.New("invalid Servitor request host"))
 			return
 		}
 		next.ServeHTTP(w, request)
@@ -378,7 +378,7 @@ func DecodeResponse(response *http.Response, target interface{}) error {
 		if json.Unmarshal(body, &payload) == nil && payload["error"] != "" {
 			return errors.New(payload["error"])
 		}
-		return fmt.Errorf("updater returned HTTP %d", response.StatusCode)
+		return fmt.Errorf("Servitor returned HTTP %d", response.StatusCode)
 	}
 	return json.Unmarshal(body, target)
 }

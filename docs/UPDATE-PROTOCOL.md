@@ -51,14 +51,14 @@ that pinned bundle. Existing release tags and trust anchors stay immutable.
 3. Stream the saved ZIP from the operator PC to the root migration command, for
    example (replace the host, head and exact published version):
 
-   `ssh root@host 'updater migrate-head --head chronos --version 0.2.0 --saved-backup-stdin --confirm-saved' < chronos-backup.zip`
+   `ssh root@host 'servitor migrate-head --head chronos --version 0.2.0 --saved-backup-stdin --confirm-saved' < chronos-backup.zip`
 
    The command requires root and explicit saved-copy confirmation. It reads at
    most 128 MiB in memory, binds the original bytes to the head and exact release,
    and submits the normal authenticated protocol-2 request through the local
    Unix socket. The daemon verifies the receipt, release signature and image
    digest and performs its standard update/rollback. It prints a job ID;
-   `sudo updater jobs` reports progress. A successful submission is not a
+   `sudo servitor jobs` reports progress. A successful submission is not a
    completed upgrade. No ZIP is written to the host filesystem by this command.
 4. Check the completed job and actual service health/version. Open Updates in the
    new UI. Subsequent updates use that UI and its mandatory saved-copy step.

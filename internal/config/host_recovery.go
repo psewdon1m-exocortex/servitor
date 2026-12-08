@@ -107,7 +107,7 @@ func RecoveryToken(configuration HostConfig, service string) (string, error) {
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
 	if !info.Mode().IsRegular() || !ok || owner.Uid != uint32(os.Geteuid()) || info.Mode().Perm()&0o037 != 0 {
-		return "", fmt.Errorf("%s recovery producer token file must be owned by the updater service account, regular and private", service)
+		return "", fmt.Errorf("%s recovery producer token file must be owned by the account running Servitor, regular and private", service)
 	}
 	body, err := os.ReadFile(filename)
 	if err != nil {

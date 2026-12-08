@@ -220,17 +220,17 @@ func validateData(entry Entry) error {
 			Service    string `json:"service"`
 		}
 		if json.Unmarshal(entry.Data, &job) != nil {
-			return fmt.Errorf("invalid restored Updater job %q: invalid JSON", entry.Name)
+			return fmt.Errorf("invalid restored Servitor job %q: invalid JSON", entry.Name)
 		}
 		hostOwned := job.HeadID == "" && hostOwnedJobService(job.Service)
 		if !recoveryJobHead.MatchString(job.HeadID) && !hostOwned {
-			return fmt.Errorf("invalid restored Updater job %q: invalid head or host operation", entry.Name)
+			return fmt.Errorf("invalid restored Servitor job %q: invalid head or host operation", entry.Name)
 		}
 		if path.Base(entry.Name) != job.ID+".json" {
-			return fmt.Errorf("invalid restored Updater job %q: filename does not match job ID", entry.Name)
+			return fmt.Errorf("invalid restored Servitor job %q: filename does not match job ID", entry.Name)
 		}
 		if job.BackupPath != "" && (!strings.HasPrefix(job.BackupPath, "/var/lib/updater/backups/") || path.Clean(job.BackupPath) != job.BackupPath) {
-			return fmt.Errorf("invalid restored backup path in Updater job %q", entry.Name)
+			return fmt.Errorf("invalid restored backup path in Servitor job %q", entry.Name)
 		}
 	}
 	return nil

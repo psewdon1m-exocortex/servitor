@@ -124,7 +124,7 @@ func prepareHost(ctx context.Context, root string, head config.HeadConfig) (func
 	command := exec.CommandContext(ctx, "sh", arguments...)
 	command.Env = append(os.Environ(), "UPDATER_PREPARE_ONLY=true")
 	if err = command.Run(); err != nil {
-		return nil, errors.Join(errors.New("signed Updater host preparation failed"), rollback())
+		return nil, errors.Join(errors.New("signed Servitor host preparation failed"), rollback())
 	}
 	return rollback, nil
 }

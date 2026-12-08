@@ -290,7 +290,7 @@ func (d WyvernDeployment) Apply(ctx context.Context, candidate WyvernManifest) (
 	}
 	if previous == nil {
 		if _, err := os.Lstat(d.path("/etc/systemd/system/wyvern.service")); err == nil {
-			return errors.New("An existing Wyvern unit is not registered with Updater")
+			return errors.New("An existing Wyvern unit is not registered with Servitor")
 		}
 		output, err := d.run(ctx, "docker", "container", "ls", "--all", "--filter", "name=^exocortex-wyvern$", "--format", "{{.ID}}")
 		if err != nil {

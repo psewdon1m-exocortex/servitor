@@ -103,7 +103,7 @@ func VerifyDownloaded(ctx context.Context, client *http.Client, manifestPath, si
 	keyPath := filepath.Join(trustDirectory, service+".pem")
 	key, err := os.ReadFile(keyPath)
 	if err != nil {
-		return errors.New("release trust key is unavailable for " + service + "; run an exact-version Updater or head bootstrap first")
+		return errors.New("release trust key is unavailable for " + service + "; run an exact-version Servitor or head bootstrap first")
 	}
 	if err := VerifyBytes(manifest, envelope, key); err != nil {
 		return err

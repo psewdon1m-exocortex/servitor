@@ -29,7 +29,7 @@ func (s Server) lifecycle(mux *http.ServeMux) {
 	for _, kind := range []string{"gryphon-initialization", "neptune-installation", "wyvern-installation", "window-installation"} {
 		mux.HandleFunc("POST /v1/lifecycle/"+kind, func(w http.ResponseWriter, r *http.Request) {
 			if (kind == "gryphon-initialization" || kind == "wyvern-installation" || kind == "window-installation") && r.Context().Value(operatorDispatchKey{}) != true {
-				writeError(w, 403, errors.New("Manage the shared gateway with updater tui"))
+				writeError(w, 403, errors.New("Manage the shared gateway with sudo servitor tui"))
 				return
 			}
 			lifecycleStart.Lock()

@@ -55,7 +55,7 @@ func ResolveOrigin(runtime config.Runtime, override string) (string, error) {
 	if cfg.RecoveryGatewayURL != "" {
 		return validatedOrigin(cfg.RecoveryGatewayURL)
 	}
-	return "", errors.New("Saturn origin is unavailable; configure Updater's Kernel connection or use the advanced recovery origin override")
+	return "", errors.New("Saturn origin is unavailable; configure the Servitor Kernel connection or use the advanced recovery origin override")
 }
 
 func validatedOrigin(raw string) (string, error) {

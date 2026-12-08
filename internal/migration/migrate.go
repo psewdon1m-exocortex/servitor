@@ -67,13 +67,13 @@ func Run(runtime config.Runtime, args []string, input io.Reader) (model.Job, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return job, fmt.Errorf("migration rejected by updater: HTTP %d; no installation was accepted", response.StatusCode)
+		return job, fmt.Errorf("migration rejected by Servitor: HTTP %d; no installation was accepted", response.StatusCode)
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1024*1024)).Decode(&job); err != nil {
 		return job, err
 	}
 	if job.ID == "" {
-		return job, errors.New("updater returned no migration job ID")
+		return job, errors.New("Servitor returned no migration job ID")
 	}
 	return job, nil
 }

@@ -37,7 +37,7 @@ func (s Server) manageWyvern(ctx context.Context, action console.Action) error {
 		if err != nil {
 			return err
 		}
-		if host.KernelURL == "" || i.KernelURL != host.KernelURL { return errors.New("Wyvern Kernel origin must match Updater's host machine connection") }
+		if host.KernelURL == "" || i.KernelURL != host.KernelURL { return errors.New("Wyvern Kernel origin must match the Servitor host machine connection") }
 		instance := i.InstanceID
 		if instance == "" {
 			instance = host.HostID

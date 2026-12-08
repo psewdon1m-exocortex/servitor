@@ -42,27 +42,22 @@ func TestSignedBackupInstallationKeepsPreparedConfiguration(t *testing.T) {
 	}
 }
 
-func TestSignedBackupCleanInstallUsesHostOriginWithDedicatedToken(t *testing.T) {
+func TestSignedBackupCleanInstallCanAwaitItsFirstKernelCredential(t *testing.T) {
 	installer, calls := coldBackupFixture(t)
 	credential := filepath.Join(installer.configDir, "kernel.token")
 	if err := os.Remove(credential); err != nil {
 		t.Fatal(err)
 	}
-	if err := installer.run(context.Background(), backupTestPayload()); err == nil ||
-		!strings.Contains(err.Error(), "dedicated Kernel token") || (*calls)["start"] != 0 {
-		t.Fatalf("install without a worker credential returned %v; calls = %v", err, *calls)
+	if err := installer.run(context.Background(), backupTestPayload()); err != nil || (*calls)["start"] != 1 {
+		t.Fatalf("install of an unregistered worker returned %v; calls = %v", err, *calls)
 	}
 	if _, err := os.Stat(filepath.Join(installer.stateDir, "servitor-backup-install.pending")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("preflight must complete before recording an installation: %v", err)
+		t.Fatalf("installation journal was not cleared: %v", err)
 	}
-	if err := os.WriteFile(credential, []byte("original-scoped-credential"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := installer.run(context.Background(), backupTestPayload()); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(credential); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("install should wait for the project's Kernel credential: %v", err)
 	}
 	assertAdoptionFile(t, filepath.Join(installer.configDir, "neptune.env"), "Neptune__KernelOrigin=\"https://host-kernel.example\"\n")
-	assertAdoptionFile(t, credential, "original-scoped-credential")
 }
 
 func TestInterruptedSignedBackupInstallationResumesSamePayload(t *testing.T) {

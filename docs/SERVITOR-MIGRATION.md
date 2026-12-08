@@ -26,12 +26,15 @@ sudo servitor backup doctor
 ```
 
 A prepared clean host starts the signed worker as `servitor-backup.service`.
-Before installing, configure the Servitor host's Kernel connection or set
-`Neptune__KernelOrigin` in `/etc/neptune/neptune.env`. Provision the worker's
-scoped Kernel credential in `/etc/neptune/kernel.token` with read access for
-the worker, or set `Neptune__KernelTokenFile` to its absolute path. The
-installer uses the configured host origin when the worker has no origin.
-The worker keeps its own credential.
+The installer uses the configured host Kernel origin when the worker has no
+origin. On a clean host, the worker can start before any project is registered.
+`servitor backup doctor` reports that Kernel configuration is pending until
+the worker has an HTTPS origin and a credential. First project enrollment uses
+the selected head's authorized Kernel connection to complete this setup before
+redeeming the Saturn setup code. An operator can also prepare the worker's own
+credential at `/etc/neptune/kernel.token` or provide
+`Neptune__KernelOrigin` and `Neptune__KernelTokenFile` in
+`/etc/neptune/neptune.env`.
 The legacy unit name points at the same worker for installed consumers.
 The command leaves existing settings in place and starts the same instance
 on a repeat. An interrupted clean installation can resume with the same

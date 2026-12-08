@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -20,9 +22,14 @@ const (
 	backupKernelTokenKey  = "Neptune__KernelTokenFile"
 )
 
+type backupKernelPreparation struct {
+	allowPending bool
+	head         *config.HeadConfig
+}
+
 // prepareBackupKernel keeps explicit backup settings and the existing scoped
 // credential. The host connection supplies only an origin when it is missing.
-func prepareBackupKernel(dir string, runtime config.Runtime, incumbent map[string]string) error {
+func prepareBackupKernel(dir string, runtime config.Runtime, incumbent map[string]string, preparation backupKernelPreparation) error {
 	envPath := filepath.Join(dir, "neptune.env")
 	info, err := os.Lstat(envPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -64,16 +71,23 @@ func prepareBackupKernel(dir string, runtime config.Runtime, incumbent map[strin
 			origin = settings.Neptune.KernelOrigin
 		}
 		if unsetBackupOrigin(origin) {
-			host, err := config.LoadHost(runtime)
-			if err != nil {
-				return fmt.Errorf("read the Servitor host Kernel connection: %w", err)
+			if preparation.head != nil {
+				origin = preparation.head.KernelURL
+			} else {
+				host, err := config.LoadHost(runtime)
+				if err != nil {
+					return fmt.Errorf("read the Servitor host Kernel connection: %w", err)
+				}
+				origin = host.KernelURL
 			}
-			origin = host.KernelURL
 			changes[backupKernelOriginKey] = origin
 		}
 		if _, explicit := values[backupKernelOriginKey]; explicit {
 			changes[backupKernelOriginKey] = origin
 		}
+	}
+	if unsetBackupOrigin(origin) && preparation.allowPending {
+		return nil
 	}
 	parsed, err := url.Parse(origin)
 	if err != nil || unsetBackupOrigin(origin) || parsed.Scheme != "https" || parsed.Hostname() == "" ||
@@ -94,10 +108,8 @@ func prepareBackupKernel(dir string, runtime config.Runtime, incumbent map[strin
 	if token == "" {
 		token = filepath.Join(dir, "kernel.token")
 	}
-	credential, err := os.Stat(token)
-	if !filepath.IsAbs(token) || strings.ContainsAny(token, "\r\n\\\"'") || err != nil ||
-		!credential.Mode().IsRegular() || credential.Size() == 0 {
-		return errors.New("prepare the backup worker's existing or dedicated Kernel token at /etc/neptune/kernel.token or set Neptune__KernelTokenFile")
+	if err := prepareBackupKernelToken(dir, token, parsed, preparation); err != nil {
+		return err
 	}
 	if len(changes) == 0 {
 		return nil
@@ -131,6 +143,80 @@ func prepareBackupKernel(dir string, runtime config.Runtime, incumbent map[strin
 		}
 	}
 	return writeAdoptionFileOwned(envPath, []byte(updated.String()), mode, owner)
+}
+
+func prepareBackupKernelToken(dir, token string, origin *url.URL, preparation backupKernelPreparation) error {
+	missingCredential := errors.New("prepare the backup worker's existing or dedicated Kernel token at /etc/neptune/kernel.token or set Neptune__KernelTokenFile")
+	if !filepath.IsAbs(token) || strings.ContainsAny(token, "\r\n\\\"'") {
+		return missingCredential
+	}
+	credential, err := os.Stat(token)
+	if err == nil {
+		if !credential.Mode().IsRegular() || credential.Size() == 0 {
+			return missingCredential
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return missingCredential
+	}
+	if preparation.allowPending {
+		return nil
+	}
+	if preparation.head == nil || token != filepath.Join(dir, "kernel.token") {
+		return missingCredential
+	}
+
+	headOrigin, err := url.Parse(preparation.head.KernelURL)
+	if err != nil || headOrigin.Scheme != "https" || headOrigin.User != nil ||
+		!strings.EqualFold(kernelAuthority(origin), kernelAuthority(headOrigin)) {
+		return errors.New("the backup worker Kernel origin differs from the enrolling project's Kernel")
+	}
+	if _, err := os.Lstat(token); !errors.Is(err, os.ErrNotExist) {
+		return missingCredential
+	}
+	if preparation.head.KernelServiceToken == "" {
+		return missingCredential
+	}
+	group, err := user.LookupGroup("neptune")
+	if err != nil {
+		return fmt.Errorf("find the backup worker group: %w", err)
+	}
+	gid, err := strconv.ParseUint(group.Gid, 10, 32)
+	if err != nil {
+		return errors.New("invalid backup worker group")
+	}
+	return writeAdoptionFileOwned(token, []byte(preparation.head.KernelServiceToken), 0640, &syscall.Stat_t{Gid: uint32(gid)})
+}
+
+func kernelAuthority(origin *url.URL) string {
+	return strings.TrimSuffix(origin.Host, ":443")
+}
+
+// BootstrapBackupKernel runs before redeeming the first project enrollment.
+// The worker advertises pending configuration only while it has no projects.
+func BootstrapBackupKernel(ctx context.Context, runtime config.Runtime, head config.HeadConfig) error {
+	before, err := WaitBackupWorker(ctx)
+	if err != nil {
+		return err
+	}
+	if before.KernelConfigured == nil || *before.KernelConfigured {
+		return nil
+	}
+	if err := prepareBackupKernel("/etc/neptune", runtime, nil, backupKernelPreparation{head: &head}); err != nil {
+		return err
+	}
+	if err := exec.CommandContext(ctx, "systemctl", "restart", newBackupUnit).Run(); err != nil {
+		return fmt.Errorf("restart the configured backup worker: %w", err)
+	}
+	after, err := WaitBackupWorker(ctx)
+	if err != nil {
+		return err
+	}
+	if after.ClientID != before.ClientID || after.KernelConfigured == nil || !*after.KernelConfigured {
+		return errors.New("the backup worker did not become ready with the original client identity")
+	}
+	return nil
 }
 
 func unsetBackupOrigin(origin string) bool {

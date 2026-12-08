@@ -59,7 +59,7 @@ func TestSignedBackupUpgradePreservesTheIncumbentKernelConfiguration(t *testing.
 		return prepareBackupKernel(dir, config.Runtime{}, map[string]string{
 			backupKernelOriginKey: "https://incumbent.example",
 			backupKernelTokenKey:  token,
-		})
+		}, backupKernelPreparation{})
 	}
 	if err := u.run(context.Background(), payload); err != nil {
 		t.Fatal(err)

@@ -136,7 +136,7 @@ func (i backupInstall) installFresh(ctx context.Context, payload releaseauth.Bac
 	if info, err := os.Lstat(i.configDir); err != nil || !info.IsDir() {
 		return errors.New("the prepared backup configuration directory must be a regular directory")
 	}
-	if err := prepareBackupKernel(i.configDir, i.runtime, nil); err != nil {
+	if err := prepareBackupKernel(i.configDir, i.runtime, nil, backupKernelPreparation{allowPending: true}); err != nil {
 		return err
 	}
 	if err := writeAdoptionFile(pending, []byte(payload.Manifest.SHA256), 0600); err != nil {

@@ -63,11 +63,14 @@ if (args is ["register-project", var projectId, var envFile])
 var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection("Neptune").Get<LinuxOptions>()
     ?? throw new InvalidOperationException("Servitor Backup configuration is required.");
-if (options.KernelOrigin is not { IsAbsoluteUri: true, Scheme: "https" } kernelOrigin ||
-    kernelOrigin.IdnHost.TrimEnd('.').Equals("kernel.example.com", StringComparison.OrdinalIgnoreCase) ||
-    kernelOrigin.UserInfo.Length != 0 || kernelOrigin.Query.Length != 0 || kernelOrigin.Fragment.Length != 0 ||
-    kernelOrigin.AbsolutePath != "/")
-    throw new InvalidOperationException("Configure Neptune__KernelOrigin with the HTTPS Kernel origin before starting Servitor Backup.");
+var startupProjectRegistry = new ProjectRegistry(options.RegistryPath);
+var kernelConfigured = options.KernelOrigin is { IsAbsoluteUri: true, Scheme: "https" } kernelOrigin &&
+    !kernelOrigin.IdnHost.TrimEnd('.').Equals("kernel.example.com", StringComparison.OrdinalIgnoreCase) &&
+    kernelOrigin.UserInfo.Length == 0 && kernelOrigin.Query.Length == 0 && kernelOrigin.Fragment.Length == 0 &&
+    kernelOrigin.AbsolutePath == "/" && File.Exists(options.KernelTokenFile) &&
+    new FileInfo(options.KernelTokenFile).Length > 0;
+if (!kernelConfigured && (await startupProjectRegistry.ReadAsync()).Count != 0)
+    throw new InvalidOperationException("Configure the HTTPS Kernel origin and Kernel token file before starting Servitor Backup with registered projects.");
 FileStream? instanceLock = null;
 builder.WebHost.ConfigureKestrel(server =>
 {
@@ -89,7 +92,7 @@ builder.WebHost.ConfigureKestrel(server =>
     else throw new PlatformNotSupportedException("Servitor Backup supports Linux and Windows hosts.");
 });
 builder.Services.AddSingleton(options);
-builder.Services.AddSingleton(new ProjectRegistry(options.RegistryPath));
+builder.Services.AddSingleton(startupProjectRegistry);
 builder.Services.AddSingleton(new NeptuneStateStore(Path.Combine(options.StateDirectory, "neptune.db")));
 builder.Services.AddHttpClient("neptune", client => client.Timeout = TimeSpan.FromHours(2))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false,
@@ -205,7 +208,8 @@ app.MapGet("/v1/health", (BackupWorker worker) => Results.Ok(new
     product = "neptune-linux",
     version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.1.13-dev",
     client_instance_id = worker.ClientInstanceId,
-    policy_protocol = 1
+    policy_protocol = 1,
+    kernel_configured = kernelConfigured
 }));
 
 app.MapPost("/v1/projects/{projectId}/unlink/prepare", async (HttpContext context, string projectId, ProjectRegistry registry) =>

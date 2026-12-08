@@ -26,6 +26,7 @@ import (
 
 	"servitor/internal/config"
 	"servitor/internal/kernel"
+	"servitor/internal/migration"
 	"servitor/internal/model"
 	"servitor/internal/state"
 )
@@ -182,6 +183,14 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	origin := "https://" + net.JoinHostPort(host, port)
 	if port == "443" {
 		origin = "https://" + host
+	}
+	if config.ServitorManagesBackup() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		err := migration.BootstrapBackupKernel(ctx, runtimeConfig, head)
+		cancel()
+		if err != nil {
+			return NeptuneEnrollmentResult{}, err
+		}
 	}
 	redeemed, err := redeemSaturnEnrollment(origin, strings.TrimSpace(code))
 	if err != nil {

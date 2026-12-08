@@ -356,7 +356,7 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 		defer cancel()
 		exitIf(migration.InstallBackupPayload(ctx, runtime, args[2]))
-		fmt.Println("Servitor backup worker is healthy")
+		fmt.Println("Servitor backup worker is installed")
 		return
 	}
 	if len(args) == 3 && args[0] == "upgrade" && args[1] == "--payload" {
@@ -378,9 +378,13 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		if config.ServitorManagesBackup() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			identity, err := migration.WaitBackupIdentity(ctx)
+			health, err := migration.WaitBackupWorker(ctx)
 			exitIf(err)
-			fmt.Printf("Servitor backup worker is healthy (client %s)\n", identity)
+			if health.KernelConfigured != nil && !*health.KernelConfigured {
+				fmt.Printf("Servitor backup worker is waiting for Kernel configuration (client %s)\n", health.ClientID)
+			} else {
+				fmt.Printf("Servitor backup worker is healthy (client %s)\n", health.ClientID)
+			}
 			return
 		}
 		command := exec.Command("/usr/local/sbin/neptunectl", "doctor")

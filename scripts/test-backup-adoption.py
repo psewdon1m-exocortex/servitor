@@ -156,7 +156,7 @@ def unix_get(path, route='/v1/health', token=None):
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(1)
             client.connect(str(path))
-            auth = f'Authorization: Bearer {token}\r\n' if token else ''
+            auth = f'X-Neptune-Token: {token}\r\n' if token else ''
             client.sendall(f'GET {route} HTTP/1.0\r\nHost: local\r\n{auth}\r\n'.encode())
             raw = client.makefile('rb').read()
         return json.loads(raw.split(b'\r\n\r\n', 1)[1])

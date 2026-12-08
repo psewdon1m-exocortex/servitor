@@ -105,7 +105,12 @@ func withBackupOperation(ctx context.Context, runtime config.Runtime, action fun
 		if err != nil {
 			return err
 		}
-		return prepareBackupKernel("/etc/neptune", runtime, environment)
+		current, err := readBackupHealth(ctx)
+		if err != nil {
+			return err
+		}
+		pending := current.KernelConfigured != nil && !*current.KernelConfigured
+		return prepareBackupKernel("/etc/neptune", runtime, environment, backupKernelPreparation{allowPending: pending})
 	}
 	return action(adoption)
 }
@@ -153,9 +158,10 @@ func liveHostStateDir(ctx context.Context) (string, error) {
 }
 
 type backupHealth struct {
-	Status   string `json:"status"`
-	ClientID string `json:"client_instance_id"`
-	Version  string `json:"version"`
+	Status           string `json:"status"`
+	ClientID         string `json:"client_instance_id"`
+	Version          string `json:"version"`
+	KernelConfigured *bool  `json:"kernel_configured"`
 }
 
 // ReadBackupIdentity checks the worker's compatible health endpoint over its local socket.
@@ -164,19 +170,19 @@ func ReadBackupIdentity(ctx context.Context) (string, error) {
 	return health.ClientID, err
 }
 
-// WaitBackupIdentity tolerates the brief gap between systemd starting the
+// WaitBackupWorker tolerates the brief gap between systemd starting the
 // process and the Unix listener becoming ready.
-func WaitBackupIdentity(ctx context.Context) (string, error) {
+func WaitBackupWorker(ctx context.Context) (backupHealth, error) {
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		identity, err := ReadBackupIdentity(ctx)
+		health, err := readBackupHealth(ctx)
 		if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ECONNREFUSED) {
-			return identity, err
+			return health, err
 		}
 		select {
 		case <-ctx.Done():
-			return "", fmt.Errorf("backup worker socket did not become ready: %w", err)
+			return backupHealth{}, fmt.Errorf("backup worker socket did not become ready: %w", err)
 		case <-ticker.C:
 		}
 	}

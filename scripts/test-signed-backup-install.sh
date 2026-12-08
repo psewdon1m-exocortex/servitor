@@ -40,12 +40,10 @@ fi
 
 install -m 0600 /dev/null /etc/exocortex/updater-host.json
 printf '{"kernel_url":"https://127.0.0.1:9"}\n' >/etc/exocortex/updater-host.json
-install -m 0640 -o root -g neptune /dev/null /etc/neptune/kernel.token
-printf 'fixture-backup-kernel-credential\n' >/etc/neptune/kernel.token
 [[ ! -e /etc/neptune/neptune.env ]]
 
 "$cli" backup install --payload "$bundle"
-"$cli" backup doctor
+"$cli" backup doctor | grep -Fq 'waiting for Kernel configuration'
 grep -Fxq 'Neptune__KernelOrigin="https://127.0.0.1:9"' /etc/neptune/neptune.env
 systemctl is-enabled --quiet servitor-backup.service
 pid=$(systemctl show --value --property=MainPID servitor-backup.service)
@@ -57,8 +55,10 @@ curl -fsS --max-time 5 --unix-socket /run/neptune/neptuned.sock http://backup.lo
 
 "$cli" backup install --payload "$bundle"
 [[ $(systemctl show --value --property=MainPID servitor-backup.service) == "$pid" ]]
+install -m 0640 -o root -g neptune /dev/null /etc/neptune/kernel.token
+printf 'fixture-backup-kernel-credential\n' >/etc/neptune/kernel.token
 systemctl restart servitor-backup.service
-"$cli" backup doctor
+"$cli" backup doctor | grep -Fq 'backup worker is healthy'
 for attempt in {1..40}; do
   if curl -fsS --max-time 2 --unix-socket /run/neptune/neptuned.sock http://backup.local/v1/health > "$temp/restarted.json" 2>/dev/null; then
     break
@@ -77,5 +77,6 @@ assert first['status'] == second['status'] == 'ok'
 assert first['version'] == second['version'] == manifest['version']
 assert first['client_instance_id'] == second['client_instance_id']
 assert first['policy_protocol'] == second['policy_protocol'] == 1
+assert first['kernel_configured'] is False and second['kernel_configured'] is True
 print('Signed worker install, reuse and restart passed with one worker and the same client identity')
 PY

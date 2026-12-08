@@ -32,6 +32,10 @@ type ServitorManifest struct {
 // name. It accepts a pre-installed Servitor trust key, or the incumbent Updater
 // key on hosts entering the same release lineage through the signed bridge.
 func VerifyServitorPayload(directory, trustDirectory, platform string) (ServitorManifest, error) {
+	return verifyServitorPayload(directory, trustDirectory, platform, io.Discard)
+}
+
+func verifyServitorPayload(directory, trustDirectory, platform string, snapshot io.Writer) (ServitorManifest, error) {
 	if platform != "linux-amd64" && platform != "linux-arm64" {
 		return ServitorManifest{}, errors.New("unsupported Servitor release platform")
 	}
@@ -74,7 +78,7 @@ func VerifyServitorPayload(directory, trustDirectory, platform string) (Servitor
 	}
 	defer archive.Close()
 	hash := sha256.New()
-	if size, err := io.Copy(hash, io.LimitReader(archive, maxServitorPayload+1)); err != nil || size != release.Size || hex.EncodeToString(hash.Sum(nil)) != release.SHA256 {
+	if size, err := io.Copy(io.MultiWriter(hash, snapshot), io.LimitReader(archive, maxServitorPayload+1)); err != nil || size != release.Size || hex.EncodeToString(hash.Sum(nil)) != release.SHA256 {
 		return ServitorManifest{}, errors.New("Servitor release archive size or checksum mismatch")
 	}
 	return release, nil

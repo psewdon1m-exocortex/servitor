@@ -52,6 +52,20 @@ jobs:
           if EXOCORTEX_RELEASE_TRUST_DIR="$PWD/trust" servitor/servitor verify-release "$PWD/tampered"; then
             exit 1
           fi
+      - name: Install the signed canonical worker without a legacy daemon
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/servitor"
+          host="$RUNNER_TEMP/prepared-servitor"
+          mkdir -p "$host/release-trust" "$host/systemd"
+          cp "$GITHUB_WORKSPACE/install.sh" "$host/install.sh"
+          cp "$GITHUB_WORKSPACE/systemd/updater.service" "$host/systemd/"
+          cp "$GITHUB_WORKSPACE"/release-trust/*.pem "$host/release-trust/"
+          cp "$bundle/trust/updater.pem" "$host/release-trust/updater.pem"
+          sudo bash "$host/install.sh" --install-host "$bundle/servitor/servitor"
+          printf '%s\n' isolated-servitor-systemd-fixture | sudo tee /etc/servitor-qa-id >/dev/null
+          sudo bash "$GITHUB_WORKSPACE/scripts/test-signed-backup-install.sh" "$bundle" "$bundle/servitor/servitor"
       - name: Adopt state from the published Neptune Linux worker
         shell: bash
         run: |

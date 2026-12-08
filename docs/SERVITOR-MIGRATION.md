@@ -14,6 +14,26 @@ registry, recovery scope and socket path are preserved. The previous executable
 is only needed for rollback after adoption. Return it to
 `/usr/local/lib/neptune/neptuned` before rolling back if it was moved aside.
 
+## Install the signed backup worker
+
+After preparing the host with the Servitor installer, use a directory
+containing the exact signed Servitor manifest, detached signature and
+platform archive. Run:
+
+```sh
+sudo servitor backup install --payload /path/to/servitor-release
+sudo servitor backup doctor
+```
+
+A prepared clean host starts the signed worker as `servitor-backup.service`.
+The legacy unit name points at the same worker for installed consumers.
+The command leaves existing settings in place and starts the same instance
+on a repeat. An interrupted clean installation can resume with the same
+signed payload. On a host with an active legacy worker, the command uses the
+adoption and rollback transaction, retains the original executable, and
+checks that the new worker reports the same client identity. An already
+adopted healthy worker is reused when a new consumer is installed.
+
 ## Release and consumer transition
 
 The signed `servitor-v0.6.28` release publishes `servitor-<version>-<platform>.tar.gz` for AMD64

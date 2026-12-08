@@ -142,8 +142,13 @@ func main() {
 		printJSON(manifest)
 	case "host":
 		if len(os.Args) == 3 && os.Args[2] == "capabilities" {
-			printJSON(map[string]any{"schema": "exocortex.updater.host-dependencies.v1", "api_version": 1,
-				"pinned_helpers": []string{"neptune", "gryphon"}, "machine_enrollment": true})
+			printJSON(map[string]any{
+				"schema":                         "exocortex.updater.host-dependencies.v1",
+				"api_version":                    1,
+				"pinned_helpers":                 []string{"neptune", "gryphon"},
+				"machine_enrollment":             true,
+				"signed_servitor_backup_payload": true,
+			})
 			return
 		}
 		if len(os.Args) == 5 && os.Args[2] == "seed-source" {
@@ -322,6 +327,7 @@ func help() {
 	fmt.Println("  servitor host configure-kernel --url <https-origin> --token-file <absolute-path> [host-id]")
 	fmt.Println("  servitor host capabilities")
 	fmt.Println("  servitor host seed-source <component> <https-repository>")
+	fmt.Println("  servitor backup install --payload <signed-servitor-directory>")
 	fmt.Println("  servitor backup install [--head <id>]")
 	fmt.Println("  servitor gryphon install [--head <id>]")
 	fmt.Println("  servitor gryphon link --head <id>")
@@ -345,6 +351,13 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		exitIf(migration.AdoptBackup(ctx, runtime, len(args) == 2))
 		return
 	}
+	if len(args) == 3 && args[0] == "install" && args[1] == "--payload" {
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+		defer cancel()
+		exitIf(migration.InstallBackupPayload(ctx, runtime, args[2]))
+		fmt.Println("Servitor backup worker is healthy")
+		return
+	}
 	if len(args) == 3 && args[0] == "install" && args[1] == "--bundle" {
 		release := acquireHostOperation(runtime, "")
 		defer release()
@@ -354,6 +367,14 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		return
 	}
 	if len(args) == 1 && args[0] == "doctor" {
+		if config.ServitorManagesBackup() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			identity, err := migration.ReadBackupIdentity(ctx)
+			exitIf(err)
+			fmt.Printf("Servitor backup worker is healthy (client %s)\n", identity)
+			return
+		}
 		command := exec.Command("/usr/local/sbin/neptunectl", "doctor")
 		command.Stdout = os.Stdout
 		command.Stderr = os.Stderr
@@ -385,7 +406,7 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		printJSON(result)
 		return
 	}
-	fatal("usage: servitor backup install [--head <id>] | enroll --head <id> --project <id> --export-url <loopback-url> | doctor")
+	fatal("usage: servitor backup install [--payload <signed-directory> | --head <id>] | enroll --head <id> --project <id> --export-url <loopback-url> | doctor")
 }
 
 func printJSON(value interface{}) {

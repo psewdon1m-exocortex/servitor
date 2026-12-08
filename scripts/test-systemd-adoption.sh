@@ -5,6 +5,8 @@ assets=$(realpath "${1:?legacy Neptune asset directory required}")
 bundle=$(realpath "${2:?Servitor payload required}")
 trust=$(realpath "${3:?pinned Neptune trust file required}")
 compatibility=$(realpath "${4:?Servitor compatibility installer required}")
+signed_bundle=${5:-}
+if [[ -n "$signed_bundle" ]]; then signed_bundle=$(realpath "$signed_bundle"); fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 if [[ $EUID != 0 || $(cat /proc/1/comm) != systemd || $(cat /etc/servitor-qa-id) != isolated-servitor-systemd-fixture ]]; then
@@ -153,6 +155,21 @@ project_status >"$temp/rolled-back.json"
 cmp "$temp/before.json" "$temp/rolled-back.json"
 sha256sum -c "$temp/state.sha256"
 printf 'Systemd adoption, repeat, restart and rollback passed (PIDs %s %s %s %s)\n' "$before" "$adopted" "$restarted" "$restored"
+
+if [[ -n "$signed_bundle" ]]; then
+  "$temp/servitor" backup install --payload "$signed_bundle"
+  health
+  [[ $(pid servitor-backup.service) == "$(pid neptune.service)" ]]
+  tar -xOf "$bundle" servitor/servitor-backupd | cmp - /usr/local/lib/servitor/servitor-backupd
+  project_status >"$temp/signed-worker-status.json"
+  cmp "$temp/before.json" "$temp/signed-worker-status.json"
+  sha256sum -c "$temp/state.sha256"
+  "$temp/servitor" backup adopt --rollback
+  health
+  [[ $(pid neptune.service) -gt 1 ]]
+  sha256sum -c "$temp/state.sha256"
+  echo 'Signed worker handoff and rollback preserved the registered project and client identity'
+fi
 
 "$temp/servitor" backup adopt
 mv /usr/local/lib/neptune/neptuned "$temp/retired-neptuned"

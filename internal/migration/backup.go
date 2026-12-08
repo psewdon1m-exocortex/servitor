@@ -30,6 +30,7 @@ type backupAdoption struct {
 	unitDir, stateDir, oldBinary, newBinary string
 	unit                                    func(context.Context, ...string) (string, error)
 	health                                  func(context.Context) (string, error)
+	signedWorker                            []byte
 }
 
 type backupTransition struct {
@@ -42,19 +43,32 @@ type backupTransition struct {
 // AdoptBackup moves an already enrolled worker from its legacy unit to Servitor.
 // The first handoff runs the same executable bytes and leaves all state in place.
 func AdoptBackup(ctx context.Context, runtime config.Runtime, rollback bool) error {
+	return withBackupOperation(ctx, runtime, func(adoption backupAdoption) error {
+		return adoption.run(ctx, rollback)
+	})
+}
+
+func withBackupOperation(ctx context.Context, runtime config.Runtime, action func(backupAdoption) error) error {
 	if os.Geteuid() != 0 {
-		return errors.New("backup adoption requires root")
+		return errors.New("backup worker management requires root")
 	}
 	if runtime.DryRun {
-		return errors.New("backup adoption requires a writable host")
+		return errors.New("backup worker management requires a writable host")
 	}
 	locks := []string{"/run/lock/updater-install.lock", "/run/exocortex/neptune-update.lock"}
 	for _, path := range locks {
-		lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+		lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 		if err != nil {
 			return err
 		}
 		defer lock.Close()
+		info, err := lock.Stat()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Uid != 0 {
+			return errors.New("backup worker operation lock must be a root-owned regular file")
+		}
 		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 			return fmt.Errorf("installation or backup update is active: %w", err)
 		}
@@ -80,9 +94,9 @@ func AdoptBackup(ctx context.Context, runtime config.Runtime, rollback bool) err
 			result, err := exec.CommandContext(ctx, "systemctl", args...).Output()
 			return string(result), err
 		},
-		health: readBackupIdentity,
+		health: ReadBackupIdentity,
 	}
-	return adoption.run(ctx, rollback)
+	return action(adoption)
 }
 
 func liveHostStateDir(ctx context.Context) (string, error) {
@@ -94,7 +108,7 @@ func liveHostStateDir(ctx context.Context) (string, error) {
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(string(output)))
 	if err != nil || pid < 2 {
-		return "", errors.New("the host service must be active to adopt the backup worker")
+		return "", errors.New("the host service must be active to manage the backup worker")
 	}
 	environment, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "environ"))
 	if err != nil {
@@ -127,7 +141,8 @@ func liveHostStateDir(ctx context.Context) (string, error) {
 	return stateDir, nil
 }
 
-func readBackupIdentity(ctx context.Context) (string, error) {
+// ReadBackupIdentity checks the worker's compatible health endpoint over its local socket.
+func ReadBackupIdentity(ctx context.Context) (string, error) {
 	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", "/run/neptune/neptuned.sock")
 	}}
@@ -227,9 +242,12 @@ func (a backupAdoption) run(ctx context.Context, rollback bool) (err error) {
 	if err != nil {
 		return err
 	}
-	installed, err := os.ReadFile(a.oldBinary)
-	if err != nil {
-		return err
+	installed := a.signedWorker
+	if installed == nil {
+		installed, err = os.ReadFile(a.oldBinary)
+		if err != nil {
+			return err
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(a.newBinary), 0755); err != nil {
 		return err

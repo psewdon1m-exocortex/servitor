@@ -89,12 +89,12 @@ The restricted TUI opens directly in Window, cannot navigate to other
 components and still uses the same root-owned operator socket. The technical
 `window` account remains the forced-command MCP reader.
 If a Window release check receives Kernel HTTP 403, the operator must grant
-Updater's machine principal access to `repositories.window.url` in Kernel.
+the Servitor machine principal access to `repositories.window.url` in Kernel.
 The configured Window fallback URL cannot override a reachable denial.
 
 ## Terminal contract
 
-From the Updater component, **Review Docker image storage** displays a bounded
+From the Servitor component, **Review Docker image storage** displays a bounded
 cleanup plan. Enter opens a separate confirmation. The daemon recomputes the
 plan under its host operation lock and removes at most 12 reviewed image IDs
 without force. Registered current and previous generations remain local;
@@ -162,14 +162,14 @@ report is generated after committing and is repeated by CI for the pushed SHA.
 
 | Component | Console actions |
 | --- | --- |
-| Updater | Observe process/API/version, configure its own Kernel machine connection and fallback repository, independently enroll/export/restore Updater recovery, and check/confirm an exact available update with zero heads. |
-| Neptune | Observe status, install, enroll a registered service with a Saturn setup code and local export URL, independently enroll/export/restore Neptune recovery, check and confirm updates. |
+| Servitor | Observe process, API and version, configure its Kernel machine connection and fallback repository, manage host recovery and install an exact verified release. |
+| Servitor → Backup worker | Observe status, enroll a registered service with its Saturn setup code and local export URL, manage the worker recovery archive and check worker updates. |
 | Gryphon | Observe status, install, independently enroll/export/restore Gryphon recovery, list adapters, register a bot and check/confirm updates. |
 | Wyvern | Observe runtime/configuration/drain state; install independently, enroll/export/restore Wyvern recovery, connect Kernel, manage Adapters/profiles and clients, and inspect retained host-operation history. |
+| Window | Observe the paired PC and diagnostic grant, manage host recovery, and check or install the signed Window release from the root console. |
 
-Updater, Neptune, Gryphon and Wyvern checks and host installations use Updater's
-own authenticated Kernel Register connection first. If it is unavailable, the
-component's saved root TUI fallback URL is used. No consumer head is needed.
+Servitor uses the authenticated host Kernel Register connection for component
+release checks and installations. If Kernel is unavailable, the component's saved root TUI fallback URL is used. No consumer head is needed.
 The result shows which source was selected and why a fallback was used. A fresh
 Wyvern install can leave Kernel enrollment and client links pending; installing
 a consumer later continues those steps when machine authorization is available.
@@ -184,8 +184,8 @@ instructions remain available when the operator API is unavailable.
    service and create its identity. Repeat only for the other services actually
    present on this server, using the same stable Server ID when appropriate.
 2. In `sudo servitor tui`, open that component and choose **Configure … recovery
-   storage**. Enter the component's setup code; Saturn's origin is resolved from Updater's Kernel Register. Updater
-   verifies its namespace and stores its token in an independent mode-`0600` file.
+   storage**. Enter the component's setup code. Servitor resolves Saturn's origin
+   through its Kernel connection, verifies its namespace and stores its token in an independent mode-`0600` file.
 3. Export the generated key with **Export recovery key to private file**, and keep the 0600 file outside this host. Choose **Create … recovery archive** and type the displayed service-specific confirmation. No password is entered. The
    job quiesces only that service and requires matching size, SHA-256 and a
    receipt under its expected top-level folder.
@@ -207,7 +207,7 @@ summaries rather than raw command output.
 
 Wyvern is observed through `/run/wyvern-admin/admin.sock`; it does not need a domain. The overview distinguishes an unconfigured process, a configured runtime, degraded configuration freshness and drain. The Adapter view separately checks whether each linked client has a valid enabled Adapter/profile binding. Runtime readiness alone never means every LLM function is configured.
 
-Reload, drain and resume are root operator actions without a selected head. Their confirmation identifies the impact on all local clients. The service-mounted listener exposes none of these routes. Updater stores the request ID and typed outcome, serializes host operations and returns an existing receipt for retries. The Wyvern producer independently bounds and audits its operations. The catalog response is re-encoded from whitelisted metadata; provider keys, token hashes and credential references are excluded.
+Reload, drain and resume are root operator actions without a selected head. Their confirmation identifies the impact on all local clients. The service-mounted listener exposes none of these routes. Servitor stores the request ID and typed outcome, serializes host operations and returns an existing receipt for retries. The Wyvern producer independently bounds and audits its operations. The catalog response is re-encoded from whitelisted metadata; provider keys, token hashes and credential references are excluded.
 
 Verification: complete Go suite, `go vet`, Linux binary build, focused API/component/console/TUI/recovery race checks and the PTY exercise. Tests cover service-listener denial, unexpected fields, durable receipts, catalog redaction, per-client readiness and shared-scope confirmation. Component/control tests cover activation rollback, interrupted repair, cold/paused updates, CAS publication, enrollment replay, revocation and private link rotation. Recovery tests cover encrypted identity/media metadata archives and legacy roots. Consumer integration is recorded in the Wyvern ledger. These checks use synthetic keys/provider responses and injected host commands; real host and Termius acceptance remain separate.
 

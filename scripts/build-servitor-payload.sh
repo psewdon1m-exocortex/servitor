@@ -26,7 +26,8 @@ install -d "$stage/servitor/systemd"
 (
   cd "$root/backup"
   CI=true dotnet publish src/Servitor.Backup.Worker/Servitor.Backup.Worker.csproj -c Release -r "$runtime" \
-    --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:ArtifactsPath="$stage/obj" -o "$stage/worker"
+    --self-contained true -p:Version="$version" -p:PublishSingleFile=true -p:DebugType=None \
+    -p:ArtifactsPath="$stage/obj" -o "$stage/worker"
 )
 install -m 0755 "$stage/worker/servitor-backupd" "$stage/servitor/servitor-backupd"
 install -m 0644 "$stage/worker/appsettings.json" "$stage/servitor/backup-appsettings.json"

@@ -59,13 +59,14 @@ for attempt in {1..40}; do
 done
 [[ $(stat -c %i /run/neptune) == "$socket_inode" ]]
 [[ $(systemctl show --value --property=Id neptune.service) == servitor-backup.service ]]
-python3 - "$temp/first.json" "$temp/restarted.json" <<'PY'
+python3 - "$temp/first.json" "$temp/restarted.json" "$bundle/$manifest" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-first, second = [json.loads(Path(path).read_bytes()) for path in sys.argv[1:]]
+first, second, manifest = [json.loads(Path(path).read_bytes()) for path in sys.argv[1:]]
 assert first['status'] == second['status'] == 'ok'
+assert first['version'] == second['version'] == manifest['version']
 assert first['client_instance_id'] == second['client_instance_id']
 assert first['policy_protocol'] == second['policy_protocol'] == 1
 print('Signed worker install, reuse and restart passed with one worker and the same client identity')

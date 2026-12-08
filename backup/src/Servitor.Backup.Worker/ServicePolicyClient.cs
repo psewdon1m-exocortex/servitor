@@ -84,7 +84,7 @@ public sealed class ServicePolicyClient(
         {
             if (response.StatusCode == HttpStatusCode.NotFound)
                 throw new PolicyProtocolException(426,
-                    "Saturn does not provide the service-owned backup policy protocol. Update Saturn before Neptune, then retry.");
+                    "Saturn does not provide the service-owned backup policy protocol. Update Saturn before retrying with Servitor Backup.");
             var error = result as JsonObject;
             var candidate = error?["message"] ?? error?["error"];
             var message = candidate?.GetValueKind() == JsonValueKind.String

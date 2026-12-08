@@ -344,7 +344,7 @@ public sealed partial class NeptuneStateStore(string databasePath, TimeProvider?
             {
                 var path = Path.GetFullPath(run.SpoolPath);
                 if (!path.StartsWith(root, comparison))
-                    throw new InvalidDataException("Recoverable spool is outside Neptune's spool directory.");
+                    throw new InvalidDataException("Recoverable backup spool is outside the configured spool directory.");
                 File.Delete(path);
             }
             await UpdateRunAsync(run with { State = "abandoned", SpoolPath = null,

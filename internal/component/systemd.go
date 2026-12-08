@@ -71,7 +71,7 @@ func managedSystemdUnit(linkPath, expectedTarget string) (string, error) {
 		return "", err
 	}
 	if info.Mode()&os.ModeSymlink == 0 {
-		return "", fmt.Errorf("helper unit %s is not managed by Updater; rerun the verified Updater installer", linkPath)
+		return "", fmt.Errorf("helper unit %s is not managed by Servitor; rerun the verified Servitor installer", linkPath)
 	}
 	resolved, err := filepath.EvalSymlinks(linkPath)
 	if err != nil {

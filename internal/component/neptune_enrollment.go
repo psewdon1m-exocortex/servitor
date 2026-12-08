@@ -47,7 +47,7 @@ func StartNeptuneInitialization(runtimeConfig config.Runtime, store *state.Store
 		return model.Job{}, err
 	}
 	if head.Service != request.ProjectID {
-		return model.Job{}, errors.New("Neptune project must match the registered service")
+		return model.Job{}, errors.New("Backup project must match the registered service")
 	}
 	if request.ProjectID == "mastermind" {
 		local, localErr := url.Parse(head.LocalHealthURL)
@@ -200,7 +200,7 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 
 	group, err := user.LookupGroup("neptune-clients")
 	if err != nil {
-		return NeptuneEnrollmentResult{}, errors.New("neptune-clients group is unavailable; install Neptune first")
+		return NeptuneEnrollmentResult{}, errors.New("The neptune-clients group is unavailable; install Servitor Backup first")
 	}
 	gid, err := strconv.Atoi(group.Gid)
 	if err != nil {
@@ -283,12 +283,12 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	}
 	serviceAccount, err := user.Lookup("neptune")
 	if err != nil {
-		return NeptuneEnrollmentResult{}, errors.New("Neptune service account is unavailable; install Neptune first")
+		return NeptuneEnrollmentResult{}, errors.New("The backup worker account is unavailable; install Servitor Backup first")
 	}
 	uid, uidErr := strconv.Atoi(serviceAccount.Uid)
 	primaryGID, primaryGIDErr := strconv.Atoi(serviceAccount.Gid)
 	if uidErr != nil || primaryGIDErr != nil {
-		return NeptuneEnrollmentResult{}, errors.New("Neptune service account IDs are invalid")
+		return NeptuneEnrollmentResult{}, errors.New("Backup worker account IDs are invalid")
 	}
 	registrationContext, cancelRegistration := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancelRegistration()
@@ -300,7 +300,7 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	}}
 	registration.Stdout, registration.Stderr = io.Discard, io.Discard
 	if commandErr := registration.Run(); commandErr != nil {
-		return NeptuneEnrollmentResult{}, errors.New("Neptune project registration failed or exceeded its 60-second deadline")
+		return NeptuneEnrollmentResult{}, errors.New("Backup project registration failed or exceeded its 60-second deadline")
 	}
 	if err := updateEnvFile(head.EnvFile, map[string]string{
 		"NEPTUNE_PROJECT_ID": projectID, "NEPTUNE_SOCKET_DIR": "/run/neptune", "NEPTUNE_SOCKET_GID": strconv.Itoa(gid),
@@ -321,7 +321,7 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	command.WaitDelay = 5 * time.Second
 	command.Stdout, command.Stderr = io.Discard, io.Discard
 	if commandErr := command.Run(); commandErr != nil {
-		return NeptuneEnrollmentResult{}, errors.New("service restart after Neptune enrollment failed or exceeded its 120-second deadline")
+		return NeptuneEnrollmentResult{}, errors.New("service restart after backup enrollment failed or exceeded its 120-second deadline")
 	}
 	healthContext, cancelHealth := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelHealth()
@@ -345,7 +345,7 @@ func waitNeptuneProject(ctx context.Context, projectID, token string, mirrorRequ
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("Neptune project did not become ready before the initialization deadline")
+			return errors.New("Backup project did not become ready before the initialization deadline")
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
@@ -366,11 +366,11 @@ func checkNeptuneProject(ctx context.Context, projectID, token string, mirrorReq
 	}
 	response, err := (&http.Client{Transport: transport, Timeout: 5 * time.Second}).Do(request)
 	if err != nil {
-		return errors.New("Neptune has not become reachable after initialization")
+		return errors.New("The backup worker has not become reachable after initialization")
 	}
 	defer response.Body.Close()
 	if response.StatusCode != 200 {
-		return errors.New("Neptune project authentication or readiness failed")
+		return errors.New("Backup project authentication or readiness failed")
 	}
 	if projectID == "mastermind" && (len(mirrorRequired) == 0 || mirrorRequired[0]) {
 		var observed struct {

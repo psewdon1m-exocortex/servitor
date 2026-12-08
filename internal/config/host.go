@@ -156,7 +156,7 @@ func SaveHost(runtime Runtime, cfg HostConfig) error {
 
 func HostKernelToken(cfg HostConfig) (string, error) {
 	if cfg.KernelTokenFile == "" {
-		return "", errors.New("Updater Kernel machine token is not configured")
+		return "", errors.New("Servitor Kernel machine token is not configured")
 	}
 	info, err := os.Lstat(cfg.KernelTokenFile)
 	if err != nil {
@@ -164,7 +164,7 @@ func HostKernelToken(cfg HostConfig) (string, error) {
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
 	if !info.Mode().IsRegular() || !ok || owner.Uid != uint32(os.Geteuid()) || info.Mode().Perm()&0o037 != 0 {
-		return "", errors.New("Updater Kernel machine token file must be owned by the Updater user, regular and private")
+		return "", errors.New("Servitor Kernel machine token file must be owned by the updater service account, regular and private")
 	}
 	body, err := os.ReadFile(cfg.KernelTokenFile)
 	if err != nil {
@@ -172,7 +172,7 @@ func HostKernelToken(cfg HostConfig) (string, error) {
 	}
 	token := strings.TrimSpace(string(body))
 	if token == "" {
-		return "", errors.New("Updater Kernel machine token is empty")
+		return "", errors.New("Servitor Kernel machine token is empty")
 	}
 	return token, nil
 }

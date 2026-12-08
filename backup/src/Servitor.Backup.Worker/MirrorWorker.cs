@@ -119,7 +119,7 @@ public sealed class MirrorWorker(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            _status[project.ProjectId] = Status(project.ProjectId) with { State = "stopped", Error = "Neptune is stopping." };
+            _status[project.ProjectId] = Status(project.ProjectId) with { State = "stopped", Error = "Servitor Backup is stopping." };
             throw;
         }
         catch (Exception error)

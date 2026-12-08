@@ -111,7 +111,7 @@ jobs:
       - name: Preserve candidate evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: updater-candidate-${{ github.sha }}
+          name: servitor-candidate-${{ github.sha }}
           path: |
             candidate.json
             pre-release-gate.json
@@ -152,7 +152,7 @@ jobs:
           cache: true
       - uses: actions/download-artifact@v4
         with:
-          name: updater-candidate-${{ github.sha }}
+          name: servitor-candidate-${{ github.sha }}
       - uses: sigstore/cosign-installer@v3.10.1
       - name: Recheck main and native entry points
         shell: bash
@@ -167,7 +167,7 @@ jobs:
         shell: bash
         run: |
           [[ -n "$RELEASE_SIGNING_KEY" && -n "$WYVERN_RELEASE_PUBLIC_KEY" ]] || {
-            echo 'Protected Updater signer or pinned Wyvern key is missing' >&2; exit 1;
+            echo 'Protected Servitor signer or pinned Wyvern key is missing' >&2; exit 1;
           }
           printf '%s\n' "$WYVERN_RELEASE_PUBLIC_KEY" > "$RUNNER_TEMP/wyvern.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/wyvern.pem" -noout

@@ -186,7 +186,7 @@ func main() {
 		_, err = config.HostKernelToken(host)
 		exitIf(err)
 		exitIf(config.SaveHost(runtime, host))
-		fmt.Println("Updater host Kernel connection saved")
+		fmt.Println("Servitor host Kernel connection saved")
 	case "host-recovery-resume":
 		exitIf(hostrecovery.ResumeInterruptedHost())
 	case "host-recovery":
@@ -420,7 +420,7 @@ func pruneJobs(runtime config.Runtime, store *state.Store) {
 	}
 	cutoff := time.Now().UTC().Add(-time.Duration(runtime.RetentionDays) * 24 * time.Hour)
 	if err := store.Prune(runtime.MaxRetainedJobs, cutoff); err != nil {
-		fmt.Fprintf(os.Stderr, "updater job retention warning: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Servitor job retention warning: %v\n", err)
 	}
 }
 

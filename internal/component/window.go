@@ -331,11 +331,11 @@ func validateWindowUnit(path string) error {
 
 func replaceWindow(ctx context.Context, binaryPath, unitPath, version string) error {
 	if _, err := os.Stat("/var/lib/window-ssh/.ssh"); err != nil {
-		return errors.New("Window host identity is not provisioned by the Updater installer")
+		return errors.New("Window host identity is not provisioned by the Servitor installer")
 	}
 	link, err := os.Readlink("/etc/systemd/system/window.service")
 	if err != nil || link != windowUnit {
-		return errors.New("Window unit is not Updater-managed; rerun the verified Updater installer")
+		return errors.New("Window unit is not Servitor-managed; rerun the verified Servitor installer")
 	}
 	if err := os.MkdirAll(filepath.Dir(windowBinary), 0o755); err != nil {
 		return err

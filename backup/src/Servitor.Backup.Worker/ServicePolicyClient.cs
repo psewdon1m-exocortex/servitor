@@ -32,7 +32,7 @@ public sealed class ServicePolicyClient(
             (await File.ReadAllTextAsync(project.SaturnTokenFile, token)).Trim());
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         if (!response.IsSuccessStatusCode)
-            throw new PolicyProtocolException((int)response.StatusCode, "Saturn did not confirm credential revocation; Neptune remains paused for retry");
+            throw new PolicyProtocolException((int)response.StatusCode, "Saturn did not confirm credential revocation; the backup worker remains paused for retry");
     }
 
     public async Task<JsonNode> RequestAsync(ProjectRegistration project, HttpMethod method,

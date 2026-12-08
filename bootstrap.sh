@@ -50,16 +50,16 @@ version, base = sys.argv[4:]
 data = json.loads(manifest.read_text(encoding="utf8"))
 signed = json.loads(envelope.read_text(encoding="utf8"))
 if data.get("schema_version") != 1 or data.get("service") != "updater" or data.get("version") != version:
-    raise SystemExit("Updater release identity mismatch")
+    raise SystemExit("Servitor release identity mismatch")
 if signed.get("schema") != "exocortex.release-signature.v1" or signed.get("algorithm") != "RSA-PSS-SHA256":
-    raise SystemExit("Updater release signature envelope is invalid")
+    raise SystemExit("Servitor release signature envelope is invalid")
 public = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(trust), "-outform", "DER"], check=True, capture_output=True).stdout
 if hashlib.sha256(public).hexdigest() != signed.get("key_id"):
-    raise SystemExit("Updater release signer is not trusted")
+    raise SystemExit("Servitor release signer is not trusted")
 description = subprocess.run(["openssl", "rsa", "-pubin", "-in", str(trust), "-text", "-noout"], check=True, capture_output=True, text=True).stdout
 bits = re.search(r"Public-Key: \((\d+) bit\)", description)
 if not bits or int(bits[1]) < 3072:
-    raise SystemExit("Updater release trust requires RSA-3072")
+    raise SystemExit("Servitor release trust requires RSA-3072")
 with tempfile.TemporaryDirectory(prefix="updater-signature-") as directory:
     value = pathlib.Path(directory) / "signature.bin"
     value.write_bytes(base64.b64decode(signed.get("signature", ""), validate=True))
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(prefix="updater-signature-") as directory:
 installer = data.get("installer") or {}
 expected_url = f"{base}/updater-{version}-install.tar.gz"
 if installer.get("url") != expected_url or not re.fullmatch(r"[a-f0-9]{64}", str(installer.get("sha256") or "")):
-    raise SystemExit("Updater installer identity is invalid")
+    raise SystemExit("Servitor installer identity is invalid")
 print(installer["url"])
 print(installer["sha256"])
 PYVERIFY
@@ -97,11 +97,11 @@ with tarfile.open(archive, "r:gz") as source:
         name = member.name.rstrip("/")
         path = pathlib.PurePosixPath(name)
         if path.is_absolute() or ".." in path.parts or "\\" in name or member.issym() or member.islnk():
-            raise SystemExit("unsafe Updater installer member")
+            raise SystemExit("unsafe Servitor installer member")
         if member.isdir():
             continue
         if not member.isfile() or name not in expected or name in seen:
-            raise SystemExit("unexpected Updater installer member")
+            raise SystemExit("unexpected Servitor installer member")
         seen.add(name)
         output = target.joinpath(*path.parts)
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -109,7 +109,7 @@ with tarfile.open(archive, "r:gz") as source:
             output.write_bytes(reader.read())
         output.chmod(0o700 if name.endswith(".sh") or name.endswith("updater-linux-amd64") else 0o600)
 if seen != expected:
-    raise SystemExit("Updater installer is incomplete")
+    raise SystemExit("Servitor installer is incomplete")
 PYARCHIVE
 cmp -s "$work/updater.pem" "$stage/updater/release-trust/updater.pem" || fail "installer carries a different Servitor release key"
 

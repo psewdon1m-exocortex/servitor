@@ -127,7 +127,7 @@ func (e *Engine) PrepareMastermind(ctx context.Context, headID, requestID, versi
 		return model.Job{}, err
 	}
 	if !release.SupportsMinimum(e.runtime.UpdaterVersion, resolved.Manifest.MinimumUpdaterVersion) {
-		return model.Job{}, errors.New("installed Updater is older than the release requirement")
+		return model.Job{}, errors.New("installed Servitor is older than the release requirement")
 	}
 	if _, err = readDeployment(resolved.ComposePath, "mastermind"); err != nil {
 		return model.Job{}, err

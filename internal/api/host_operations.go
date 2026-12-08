@@ -147,7 +147,7 @@ func (s Server) operatorHostRelease(w http.ResponseWriter, r *http.Request, acti
 	var payload any = map[string]string{"version": action.Version, "request_id": action.RequestID}
 	if action.Kind == "install" {
 		if action.Component == "updater" {
-			writeError(w, 400, errors.New("Bootstrap Updater before opening the TUI"))
+			writeError(w, 400, errors.New("Bootstrap Servitor before opening the TUI"))
 			return
 		}
 		name := action.Component + "-installation"

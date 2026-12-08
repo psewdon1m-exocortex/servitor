@@ -206,12 +206,12 @@ func ensureWyvernHostConnection(ctx context.Context, runtime config.Runtime) err
 		return err
 	}
 	if host.KernelURL == "" || host.HostID == "" {
-		return fmt.Errorf("%w: Updater host Kernel machine connection is not configured", ErrWyvernConnectionPending)
+		return fmt.Errorf("%w: Servitor host Kernel machine connection is not configured", ErrWyvernConnectionPending)
 	}
 	token, err := config.HostKernelToken(host)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("%w: Updater machine token file is unavailable", ErrWyvernConnectionPending)
+			return fmt.Errorf("%w: Servitor machine token file is unavailable", ErrWyvernConnectionPending)
 		}
 		return err
 	}

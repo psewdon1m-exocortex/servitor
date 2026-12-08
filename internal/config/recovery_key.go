@@ -38,7 +38,7 @@ func ReadRecoveryKey(filename, service string) (string, error) {
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
 	if !info.Mode().IsRegular() || !ok || owner.Uid != uint32(os.Geteuid()) || info.Mode().Perm()&0o077 != 0 || info.Size() > 4096 {
-		return "", errors.New("recovery key must be a private regular file owned by the Updater user")
+		return "", errors.New("recovery key must be a private regular file owned by the updater service account")
 	}
 	body := make([]byte, info.Size())
 	if _, err := file.ReadAt(body, 0); err != nil {
@@ -76,7 +76,7 @@ func ManagedRecoveryKey(runtime Runtime, service string, create bool) (string, e
 	}
 	owner, ok := info.Sys().(*syscall.Stat_t)
 	if !info.IsDir() || !ok || owner.Uid != uint32(os.Geteuid()) || info.Mode().Perm()&0o077 != 0 {
-		return "", errors.New("recovery key directory must be private and owned by the Updater user")
+		return "", errors.New("recovery key directory must be private and owned by the updater service account")
 	}
 	random := make([]byte, 32)
 	if _, err = rand.Read(random); err != nil {

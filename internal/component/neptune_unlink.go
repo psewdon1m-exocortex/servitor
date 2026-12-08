@@ -45,7 +45,7 @@ func StartNeptuneUnlink(runtimeConfig config.Runtime, store *state.Store, reques
 		return model.Job{}, err
 	}
 	if head.Service != request.ProjectID {
-		return model.Job{}, errors.New("Neptune project must match the registered service")
+		return model.Job{}, errors.New("Backup project must match the registered service")
 	}
 	releaseOperation, err := store.BeginOperation("")
 	if err != nil {
@@ -53,7 +53,7 @@ func StartNeptuneUnlink(runtimeConfig config.Runtime, store *state.Store, reques
 	}
 	if !neptuneInitializationLock.TryLock() {
 		releaseOperation()
-		return model.Job{}, errors.New("another Neptune lifecycle operation is already running")
+		return model.Job{}, errors.New("another backup lifecycle operation is already running")
 	}
 	now := time.Now().UTC()
 	digest := sha256.Sum256([]byte(request.RequestID))
@@ -83,22 +83,22 @@ func StartNeptuneUnlink(runtimeConfig config.Runtime, store *state.Store, reques
 			update("FAILED", err.Error(), true)
 			return
 		}
-		update("COMPLETED", "Service unlinked; Neptune remains installed for other services", true)
+		update("COMPLETED", "Service unlinked; Servitor Backup remains installed for other services", true)
 	}(job)
 	return job, nil
 }
 
-var errNeptuneProjectMissing = errors.New("Neptune project is not registered")
+var errNeptuneProjectMissing = errors.New("Backup project is not registered")
 
 func unlinkNeptuneProject(ctx context.Context, projectID, projectDir string, progress func(string)) error {
 	controlPath := filepath.Join("/etc/neptune/clients", projectID+".control.token")
 	controlBytes, err := os.ReadFile(controlPath)
 	if err != nil {
-		return fmt.Errorf("Neptune project control credential is unavailable: %w", err)
+		return fmt.Errorf("Backup project control credential is unavailable: %w", err)
 	}
 	token := strings.TrimSpace(string(controlBytes))
 	if token == "" {
-		return errors.New("Neptune project control credential is empty")
+		return errors.New("Backup project control credential is empty")
 	}
 	path := "/v1/projects/" + url.PathEscape(projectID)
 	if _, err := neptuneUnlinkRequest(ctx, http.MethodPost, path+"/unlink/prepare", token); err != nil {
@@ -128,7 +128,7 @@ func unlinkNeptuneProject(ctx context.Context, projectID, projectDir string, pro
 		case <-time.After(2 * time.Second):
 		}
 	}
-	progress("Revoking scoped Saturn credentials and removing the Neptune registration")
+	progress("Revoking scoped Saturn credentials and removing the backup registration")
 	if _, err := neptuneUnlinkRequest(ctx, http.MethodPost, path+"/unlink/finish", token); err != nil && !errors.Is(err, errNeptuneProjectMissing) {
 		return err
 	}

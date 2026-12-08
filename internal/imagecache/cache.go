@@ -225,7 +225,7 @@ func jobCanPullPrevious(job model.Job) bool {
 
 func (c Cache) Preview(ctx context.Context) (Plan, error) {
 	if c.Store == nil {
-		return Plan{}, errors.New("Updater job store is unavailable")
+		return Plan{}, errors.New("Servitor job store is unavailable")
 	}
 	now := time.Now().UTC()
 	if c.Now != nil {
@@ -370,7 +370,7 @@ func (c Cache) Preview(ctx context.Context) (Plan, error) {
 
 func (c Cache) Clean(ctx context.Context, expectedID string) (Result, error) {
 	if c.Store == nil {
-		return Result{}, errors.New("Updater job store is unavailable")
+		return Result{}, errors.New("Servitor job store is unavailable")
 	}
 	if len(expectedID) != 64 {
 		return Result{}, errors.New("image cleanup plan ID is invalid")

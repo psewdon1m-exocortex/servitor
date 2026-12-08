@@ -231,7 +231,7 @@ func (m WyvernManager) Connect(ctx context.Context, origin, machineToken, instan
 		return err
 	}
 	if !wyvernID.MatchString(instance) || machineToken == "" {
-		return errors.New("Updater machine token and a valid host instance ID are required")
+		return errors.New("Servitor machine token and a valid host instance ID are required")
 	}
 	// Reconnecting an existing identity is idempotent. Changing hosts/instances
 	// needs an explicit migration so existing consumer tokens are not stranded.

@@ -124,7 +124,7 @@ func (i backupInstall) checkPreparedAlias(resuming bool) error {
 			return nil
 		}
 	}
-	return errors.New("inspect the existing Neptune unit before changing its compatibility alias")
+	return errors.New("inspect the existing backup worker unit before changing its compatibility alias")
 }
 
 func (i backupInstall) installFresh(ctx context.Context, payload releaseauth.BackupPayload, pending string) error {

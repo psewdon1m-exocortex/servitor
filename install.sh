@@ -35,7 +35,7 @@ else
   binary="${3:-$script_dir/updater-linux-amd64}"
   [ -f "$head_env" ] || { echo "Head environment file is unavailable." >&2; exit 3; }
 fi
-[ -f "$binary" ] || { echo "Updater binary is unavailable." >&2; exit 4; }
+[ -f "$binary" ] || { echo "Servitor binary is unavailable." >&2; exit 4; }
 
 getent group updater >/dev/null 2>&1 || groupadd --system updater
 install -d -o root -g updater -m 0750 /etc/exocortex /run/exocortex
@@ -49,23 +49,23 @@ for trust_service in updater neptune gryphon wyvern window; do
   if [ "$trust_service" = wyvern ] && [ ! -e "$bundled_trust" ]; then continue; fi
   if [ "$trust_service" = window ] && [ ! -e "$bundled_trust" ]; then
     case "$window_public_b64" in
-      __WINDOW_*) echo 'The signed Updater installer has no embedded Window trust anchor.' >&2; exit 5 ;;
+      __WINDOW_*) echo 'The signed Servitor installer has no embedded Window trust anchor.' >&2; exit 5 ;;
     esac
     window_temp="$(mktemp /run/window-release-trust.XXXXXX)"
     printf '%s' "$window_public_b64" | base64 -d > "$window_temp"
     openssl pkey -pubin -in "$window_temp" -noout >/dev/null 2>&1 || {
-      echo 'The signed Updater installer has invalid Window trust.' >&2
+      echo 'The signed Servitor installer has invalid Window trust.' >&2
       exit 5
     }
     bundled_trust="$window_temp"
   fi
   [ -f "$bundled_trust" ] && [ ! -L "$bundled_trust" ] || {
-    echo "The signed Updater bundle has no release-trust/$trust_service.pem." >&2
+    echo "The signed Servitor bundle has no release-trust/$trust_service.pem." >&2
     exit 5
   }
   trust_file="/etc/exocortex/release-trust/$trust_service.pem"
   if [ -f "$trust_file" ] && ! cmp -s "$bundled_trust" "$trust_file"; then
-    echo "Installed $trust_service release key differs from the signed Updater bundle." >&2
+    echo "Installed $trust_service release key differs from the signed Servitor bundle." >&2
     exit 5
   fi
   [ -f "$trust_file" ] || install -o root -g root -m 0644 "$bundled_trust" "$trust_file"
@@ -231,8 +231,8 @@ elif ! systemctl is-active --quiet updater.service; then
 fi
 
 if [ "$standalone" = true ]; then
-  echo "updater installed; no service head was registered"
+  echo "Servitor installed; no service head was registered"
 else
-  echo "updater installed; head '$head_id' is registered"
+  echo "Servitor installed; head '$head_id' is registered"
 fi
 echo "Unix socket group ID: $socket_gid"

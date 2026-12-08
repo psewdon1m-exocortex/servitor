@@ -56,13 +56,13 @@ if (args is ["register-project", var projectId, var envFile])
         Reader: environment.TryGetValue("NEPTUNE_READER_TOKEN_FILE", out var readerToken)
             ? new ReaderRegistration(readerToken, environment.GetValueOrDefault("NEPTUNE_READER_ROOT", "root")) : null);
     await new ProjectRegistry(registryPath).UpsertAsync(registration, preservePolicy: true);
-    Console.WriteLine($"Registered Neptune project '{projectId}'.");
+    Console.WriteLine($"Registered backup project '{projectId}'.");
     return;
 }
 
 var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection("Neptune").Get<LinuxOptions>()
-    ?? throw new InvalidOperationException("Neptune configuration is required.");
+    ?? throw new InvalidOperationException("Servitor Backup configuration is required.");
 FileStream? instanceLock = null;
 builder.WebHost.ConfigureKestrel(server =>
 {
@@ -76,7 +76,7 @@ builder.WebHost.ConfigureKestrel(server =>
         catch (IOException error)
         {
             instanceLock.Dispose();
-            throw new InvalidOperationException($"Another Neptune daemon owns '{options.SocketPath}'.", error);
+            throw new InvalidOperationException($"Another backup worker owns '{options.SocketPath}'.", error);
         }
         File.Delete(options.SocketPath);
         server.ListenUnixSocket(options.SocketPath, listen => listen.Protocols = HttpProtocols.Http1);

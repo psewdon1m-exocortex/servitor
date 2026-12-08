@@ -71,7 +71,7 @@ does not cancel accepted jobs. A host/daemon failure follows the existing job
 reconciliation and rollback rules, rather than claiming automatic resume for
 every operation.
 
-No new database migration is required. Rolling back the Updater executable and
+No new database migration is required. Rolling back the Servitor executable and
 unit removes the console entry point; existing job metadata stays compatible.
 The new socket contains no persisted configuration or credentials.
 

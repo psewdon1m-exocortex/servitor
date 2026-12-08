@@ -17,6 +17,7 @@ import (
 
 type backupInstall struct {
 	backupAdoption
+	runtime        config.Runtime
 	configDir      string
 	workerStateDir string
 	preparedUnit   string
@@ -35,6 +36,7 @@ func InstallBackupPayload(ctx context.Context, cfg config.Runtime, directory str
 		}
 		installer := backupInstall{
 			backupAdoption: adoption,
+			runtime:        cfg,
 			configDir:      "/etc/neptune",
 			workerStateDir: "/var/lib/neptune",
 			preparedUnit:   "/etc/exocortex/units/neptune.service",
@@ -81,9 +83,6 @@ func (i backupInstall) run(ctx context.Context, payload releaseauth.BackupPayloa
 	}
 
 	if err := i.checkFreshHost(ctx); err != nil {
-		return err
-	}
-	if err := writeAdoptionFile(pending, []byte(payload.Manifest.SHA256), 0600); err != nil {
 		return err
 	}
 	return i.installFresh(ctx, payload, pending)
@@ -136,6 +135,12 @@ func (i backupInstall) installFresh(ctx context.Context, payload releaseauth.Bac
 	}
 	if info, err := os.Lstat(i.configDir); err != nil || !info.IsDir() {
 		return errors.New("the prepared backup configuration directory must be a regular directory")
+	}
+	if err := prepareBackupKernel(i.configDir, i.runtime, nil); err != nil {
+		return err
+	}
+	if err := writeAdoptionFile(pending, []byte(payload.Manifest.SHA256), 0600); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(i.newBinary), 0755); err != nil {
 		return err

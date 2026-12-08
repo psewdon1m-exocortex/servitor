@@ -378,7 +378,7 @@ func handleNeptune(runtime config.Runtime, args []string) {
 		if config.ServitorManagesBackup() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			identity, err := migration.ReadBackupIdentity(ctx)
+			identity, err := migration.WaitBackupIdentity(ctx)
 			exitIf(err)
 			fmt.Printf("Servitor backup worker is healthy (client %s)\n", identity)
 			return

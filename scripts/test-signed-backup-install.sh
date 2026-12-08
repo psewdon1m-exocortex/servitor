@@ -38,8 +38,15 @@ if "$cli" backup install --payload "$temp"; then
 fi
 [[ ! -e /usr/local/lib/servitor/servitor-backupd ]]
 
+install -m 0600 /dev/null /etc/exocortex/updater-host.json
+printf '{"kernel_url":"https://127.0.0.1:9"}\n' >/etc/exocortex/updater-host.json
+install -m 0640 -o root -g neptune /dev/null /etc/neptune/kernel.token
+printf 'fixture-backup-kernel-credential\n' >/etc/neptune/kernel.token
+[[ ! -e /etc/neptune/neptune.env ]]
+
 "$cli" backup install --payload "$bundle"
 "$cli" backup doctor
+grep -Fxq 'Neptune__KernelOrigin="https://127.0.0.1:9"' /etc/neptune/neptune.env
 systemctl is-enabled --quiet servitor-backup.service
 pid=$(systemctl show --value --property=MainPID servitor-backup.service)
 [[ "$pid" -gt 1 && $(readlink -f "/proc/$pid/exe") == /usr/local/lib/servitor/servitor-backupd ]]
@@ -51,6 +58,7 @@ curl -fsS --max-time 5 --unix-socket /run/neptune/neptuned.sock http://backup.lo
 "$cli" backup install --payload "$bundle"
 [[ $(systemctl show --value --property=MainPID servitor-backup.service) == "$pid" ]]
 systemctl restart servitor-backup.service
+"$cli" backup doctor
 for attempt in {1..40}; do
   if curl -fsS --max-time 2 --unix-socket /run/neptune/neptuned.sock http://backup.local/v1/health > "$temp/restarted.json" 2>/dev/null; then
     break

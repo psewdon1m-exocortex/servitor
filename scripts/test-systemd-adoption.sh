@@ -63,9 +63,10 @@ install -d /usr/local/lib/neptune /usr/local/lib/updater /etc/exocortex/updater 
 install -d -o root -g neptune -m 0750 /etc/neptune
 install -d -o neptune -g neptune -m 0700 /var/lib/neptune
 install -m 0755 "$temp/neptuned" /usr/local/lib/neptune/neptuned
+sed -i '/^\[Service\]$/a Environment=Neptune__KernelOrigin=https://127.0.0.1:9' "$temp/neptune.service"
 install -m 0644 "$temp/neptune.service" /etc/systemd/system/neptune.service
 install -m 0640 -o root -g neptune "$temp/appsettings.json" /etc/neptune/appsettings.json
-printf 'Neptune__KernelOrigin=https://127.0.0.1:9\n' >/etc/neptune/neptune.env
+printf 'Neptune__RegistryPath=/var/lib/neptune/projects.json\n' >/etc/neptune/neptune.env
 chmod 0640 /etc/neptune/neptune.env
 chown root:neptune /etc/neptune/neptune.env
 
@@ -180,7 +181,9 @@ PY
 
   "$temp/servitor" backup adopt
   pre_upgrade=$(pid servitor-backup.service)
+  printf 'Neptune__RegistryPath=/var/lib/neptune/projects.json\n' >/etc/neptune/neptune.env
   "$temp/servitor" backup upgrade --payload "$signed_bundle"
+  grep -Fxq 'Neptune__KernelOrigin="https://127.0.0.1:9"' /etc/neptune/neptune.env
   upgraded=$(pid servitor-backup.service)
   [[ $upgraded -gt 1 && $upgraded != "$pre_upgrade" && $upgraded == "$(pid neptune.service)" ]]
   project_status >"$temp/upgraded-status.json"

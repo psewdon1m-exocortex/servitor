@@ -26,6 +26,12 @@ sudo servitor backup doctor
 ```
 
 A prepared clean host starts the signed worker as `servitor-backup.service`.
+Before installing, configure the Servitor host's Kernel connection or set
+`Neptune__KernelOrigin` in `/etc/neptune/neptune.env`. Provision the worker's
+scoped Kernel credential in `/etc/neptune/kernel.token` with read access for
+the worker, or set `Neptune__KernelTokenFile` to its absolute path. The
+installer uses the configured host origin when the worker has no origin.
+The worker keeps its own credential.
 The legacy unit name points at the same worker for installed consumers.
 The command leaves existing settings in place and starts the same instance
 on a repeat. An interrupted clean installation can resume with the same
@@ -82,7 +88,10 @@ sudo servitor backup upgrade --payload /path/to/servitor-release
 ```
 
 The transaction preserves the existing configuration, project credentials
-and service alias. Servitor replaces the executable and systemd unit together,
+and service alias. Before replacing the unit, Servitor retains the running
+worker's Kernel settings when they are missing from its persistent
+environment. A configured host origin can replace the historical example
+address. Servitor replaces the executable and systemd unit together,
 then checks the exact running version and original Saturn client identity. On
 failure it restores both files and verifies the previous worker. After an
 interruption, repeat the upgrade with the signed payload to reconcile the

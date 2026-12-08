@@ -8,20 +8,25 @@ import (
 	"strings"
 	"testing"
 
+	"servitor/internal/config"
 	"servitor/internal/releaseauth"
 )
 
 func TestSignedBackupInstallationKeepsPreparedConfiguration(t *testing.T) {
 	installer, calls := coldBackupFixture(t)
 	appsettings := filepath.Join(installer.configDir, "appsettings.json")
-	if err := os.WriteFile(appsettings, []byte("existing operator settings"), 0600); err != nil {
+	const settings = `{"Neptune":{"KernelOrigin":"https://operator.example","MaxParallelProjects":8}}`
+	if err := os.WriteFile(appsettings, []byte(settings), 0600); err != nil {
 		t.Fatal(err)
 	}
 	payload := backupTestPayload()
 	if err := installer.run(context.Background(), payload); err != nil {
 		t.Fatal(err)
 	}
-	assertAdoptionFile(t, appsettings, "existing operator settings")
+	assertAdoptionFile(t, appsettings, settings)
+	if _, err := os.Stat(filepath.Join(installer.configDir, "neptune.env")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("explicit appsettings origin should be left in place: %v", err)
+	}
 	assertAdoptionFile(t, installer.newBinary, "signed worker")
 	assertAdoptionFile(t, filepath.Join(installer.unitDir, newBackupUnit), "signed unit")
 	if target, err := os.Readlink(filepath.Join(installer.unitDir, oldBackupUnit)); err != nil || target != newBackupUnit {
@@ -35,6 +40,29 @@ func TestSignedBackupInstallationKeepsPreparedConfiguration(t *testing.T) {
 			t.Fatalf("calls to %s = %d, want one", command, (*calls)[command])
 		}
 	}
+}
+
+func TestSignedBackupCleanInstallUsesHostOriginWithDedicatedToken(t *testing.T) {
+	installer, calls := coldBackupFixture(t)
+	credential := filepath.Join(installer.configDir, "kernel.token")
+	if err := os.Remove(credential); err != nil {
+		t.Fatal(err)
+	}
+	if err := installer.run(context.Background(), backupTestPayload()); err == nil ||
+		!strings.Contains(err.Error(), "dedicated Kernel token") || (*calls)["start"] != 0 {
+		t.Fatalf("install without a worker credential returned %v; calls = %v", err, *calls)
+	}
+	if _, err := os.Stat(filepath.Join(installer.stateDir, "servitor-backup-install.pending")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("preflight must complete before recording an installation: %v", err)
+	}
+	if err := os.WriteFile(credential, []byte("original-scoped-credential"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := installer.run(context.Background(), backupTestPayload()); err != nil {
+		t.Fatal(err)
+	}
+	assertAdoptionFile(t, filepath.Join(installer.configDir, "neptune.env"), "Neptune__KernelOrigin=\"https://host-kernel.example\"\n")
+	assertAdoptionFile(t, credential, "original-scoped-credential")
 }
 
 func TestInterruptedSignedBackupInstallationResumesSamePayload(t *testing.T) {
@@ -108,8 +136,10 @@ func coldBackupFixture(t *testing.T) (backupInstall, *map[string]int) {
 		backupAdoption: backupAdoption{
 			unitDir: filepath.Join(root, "units"), stateDir: filepath.Join(root, "host-state"),
 			oldBinary: filepath.Join(root, "old-binary"), newBinary: filepath.Join(root, "lib", "servitor-backupd"),
-			health: func(context.Context) (string, error) { return originalClientID, nil },
+			health:        func(context.Context) (string, error) { return originalClientID, nil },
+			prepareKernel: func(context.Context, string) error { return nil },
 		},
+		runtime:   config.Runtime{HostConfigPath: filepath.Join(root, "host.json")},
 		configDir: filepath.Join(root, "config"), workerStateDir: filepath.Join(root, "worker-state"),
 		preparedUnit: filepath.Join(root, "prepared-unit"),
 	}
@@ -117,6 +147,12 @@ func coldBackupFixture(t *testing.T) (backupInstall, *map[string]int) {
 		if err := os.Mkdir(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := config.SaveHost(i.runtime, config.HostConfig{KernelURL: "https://host-kernel.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(i.configDir, "kernel.token"), []byte("fixture-token"), 0600); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.Symlink(i.preparedUnit, filepath.Join(i.unitDir, oldBackupUnit)); err != nil {
 		t.Fatal(err)
@@ -135,6 +171,6 @@ func coldBackupFixture(t *testing.T) (backupInstall, *map[string]int) {
 func backupTestPayload() releaseauth.BackupPayload {
 	return releaseauth.BackupPayload{
 		Manifest: releaseauth.ServitorManifest{SHA256: strings.Repeat("a", 64)},
-		Worker:   []byte("signed worker"), Settings: []byte("default settings"), Unit: []byte("signed unit"),
+		Worker:   []byte("signed worker"), Settings: []byte(`{"Neptune":{}}`), Unit: []byte("signed unit"),
 	}
 }

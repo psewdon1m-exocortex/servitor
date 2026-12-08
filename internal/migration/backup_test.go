@@ -105,6 +105,7 @@ func adoptionFixture(t *testing.T, changeIdentity bool) (backupAdoption, *string
 			}
 			return "", nil
 		},
+		prepareKernel: func(context.Context, string) error { return nil },
 		health: func(context.Context) (string, error) {
 			if active == "" {
 				return "", errors.New("no active worker")

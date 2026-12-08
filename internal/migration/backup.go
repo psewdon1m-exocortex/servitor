@@ -30,6 +30,7 @@ type backupAdoption struct {
 	unitDir, stateDir, oldBinary, newBinary string
 	unit                                    func(context.Context, ...string) (string, error)
 	health                                  func(context.Context) (string, error)
+	prepareKernel                           func(context.Context, string) error
 	signedWorker                            []byte
 }
 
@@ -99,6 +100,13 @@ func withBackupOperation(ctx context.Context, runtime config.Runtime, action fun
 		},
 		health: ReadBackupIdentity,
 	}
+	adoption.prepareKernel = func(ctx context.Context, unit string) error {
+		environment, err := adoption.liveKernelEnvironment(ctx, unit)
+		if err != nil {
+			return err
+		}
+		return prepareBackupKernel("/etc/neptune", runtime, environment)
+	}
 	return action(adoption)
 }
 
@@ -154,6 +162,24 @@ type backupHealth struct {
 func ReadBackupIdentity(ctx context.Context) (string, error) {
 	health, err := readBackupHealth(ctx)
 	return health.ClientID, err
+}
+
+// WaitBackupIdentity tolerates the brief gap between systemd starting the
+// process and the Unix listener becoming ready.
+func WaitBackupIdentity(ctx context.Context) (string, error) {
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		identity, err := ReadBackupIdentity(ctx)
+		if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ECONNREFUSED) {
+			return identity, err
+		}
+		select {
+		case <-ctx.Done():
+			return "", fmt.Errorf("backup worker socket did not become ready: %w", err)
+		case <-ticker.C:
+		}
+	}
 }
 
 func readBackupHealth(ctx context.Context) (backupHealth, error) {
@@ -251,6 +277,9 @@ func (a backupAdoption) run(ctx context.Context, rollback bool) (err error) {
 	}
 	unit, err := adoptUnit(legacyUnit)
 	if err != nil {
+		return err
+	}
+	if err := a.prepareKernel(ctx, oldBackupUnit); err != nil {
 		return err
 	}
 	installed := a.signedWorker
@@ -397,11 +426,21 @@ func (a backupAdoption) waitFor(ctx context.Context, expected string) error {
 }
 
 func writeAdoptionFile(path string, body []byte, mode os.FileMode) error {
+	return writeAdoptionFileOwned(path, body, mode, nil)
+}
+
+func writeAdoptionFileOwned(path string, body []byte, mode os.FileMode, owner *syscall.Stat_t) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".servitor-adoption-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(file.Name())
+	if owner != nil {
+		if err := file.Chown(int(owner.Uid), int(owner.Gid)); err != nil {
+			file.Close()
+			return err
+		}
+	}
 	if err := file.Chmod(mode); err != nil {
 		file.Close()
 		return err

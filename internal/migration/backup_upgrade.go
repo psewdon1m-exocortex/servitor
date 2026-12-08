@@ -101,6 +101,9 @@ func (u backupUpgrade) run(ctx context.Context, payload releaseauth.BackupPayloa
 	if !release.Upgrade(payload.Manifest.Version, current.Version) {
 		return errors.New("backup worker upgrade requires a newer signed release")
 	}
+	if err := u.prepareKernel(ctx, newBackupUnit); err != nil {
+		return err
+	}
 	previous := backupUpgradeJournal{ClientID: current.ClientID, Version: current.Version}
 	record, err := json.Marshal(previous)
 	if err != nil {

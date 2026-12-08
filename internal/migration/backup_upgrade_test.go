@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"servitor/internal/config"
 	"servitor/internal/releaseauth"
 )
 
@@ -38,6 +39,34 @@ func TestSignedBackupUpgradePreservesRegistrationAndIsIdempotent(t *testing.T) {
 	if err := u.run(ctx, downgrade); err == nil || !strings.Contains(err.Error(), "newer signed release") {
 		t.Fatalf("unexpected downgrade result: %v", err)
 	}
+}
+
+func TestSignedBackupUpgradePreservesTheIncumbentKernelConfiguration(t *testing.T) {
+	u, payload, starts := backupUpgradeFixture(t)
+	dir := t.TempDir()
+	env := filepath.Join(dir, "neptune.env")
+	token := filepath.Join(dir, "existing.token")
+	if err := os.WriteFile(env, []byte("# existing configuration\nNeptune__RegistryPath=/var/lib/neptune/projects.json\nNeptune__KernelOrigin=https://kernel.example.com\n"), 0640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(token, []byte("untouched scoped credential"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	u.prepareKernel = func(_ context.Context, unit string) error {
+		if unit != newBackupUnit || *starts != 0 {
+			t.Fatal("capture the existing unit environment before its replacement")
+		}
+		return prepareBackupKernel(dir, config.Runtime{}, map[string]string{
+			backupKernelOriginKey: "https://incumbent.example",
+			backupKernelTokenKey:  token,
+		})
+	}
+	if err := u.run(context.Background(), payload); err != nil {
+		t.Fatal(err)
+	}
+	assertAdoptionFile(t, env, "# existing configuration\nNeptune__RegistryPath=/var/lib/neptune/projects.json\n"+
+		"Neptune__KernelOrigin=\"https://incumbent.example\"\nNeptune__KernelTokenFile=\""+token+"\"\n")
+	assertAdoptionFile(t, token, "untouched scoped credential")
 }
 
 func TestSignedBackupUpgradeRollsBackUnexpectedIdentity(t *testing.T) {

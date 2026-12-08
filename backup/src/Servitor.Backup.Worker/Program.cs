@@ -63,6 +63,11 @@ if (args is ["register-project", var projectId, var envFile])
 var builder = WebApplication.CreateBuilder(args);
 var options = builder.Configuration.GetSection("Neptune").Get<LinuxOptions>()
     ?? throw new InvalidOperationException("Servitor Backup configuration is required.");
+if (options.KernelOrigin is not { IsAbsoluteUri: true, Scheme: "https" } kernelOrigin ||
+    kernelOrigin.IdnHost.TrimEnd('.').Equals("kernel.example.com", StringComparison.OrdinalIgnoreCase) ||
+    kernelOrigin.UserInfo.Length != 0 || kernelOrigin.Query.Length != 0 || kernelOrigin.Fragment.Length != 0 ||
+    kernelOrigin.AbsolutePath != "/")
+    throw new InvalidOperationException("Configure Neptune__KernelOrigin with the HTTPS Kernel origin before starting Servitor Backup.");
 FileStream? instanceLock = null;
 builder.WebHost.ConfigureKestrel(server =>
 {

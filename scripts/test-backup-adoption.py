@@ -77,6 +77,10 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             canonical = json.dumps({'values': values}, separators=(',', ':'), sort_keys=True).encode()
             self.send({'schema': 'exocortex.register.snapshot.v1', 'values': values,
                        'checksum': 'sha256:' + hashlib.sha256(canonical).hexdigest()})
+        elif self.path in ('/api/v1/neptune/agent/policy', '/api/v1/servitor/backup-agent/policy'):
+            self.authorize(producer)
+            self.send({'schema': 'exocortex.backup.policy.v1', 'revision': 11,
+                       'archive': {'available': True, 'enabled': False, 'intervalHours': 24}, 'mirror': None})
         else:
             assert self.path == '/api/v1/backups/capabilities', self.path
             self.send({'schema': 'saturn.backup-ingest.capabilities.v1', 'protocolVersion': 1,
@@ -147,12 +151,13 @@ def wait_for(function, process):
     raise AssertionError('deadline while waiting for worker')
 
 
-def unix_status(path):
+def unix_get(path, route='/v1/health', token=None):
     try:
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(1)
             client.connect(str(path))
-            client.sendall(b'GET /v1/health HTTP/1.0\r\nHost: local\r\n\r\n')
+            auth = f'Authorization: Bearer {token}\r\n' if token else ''
+            client.sendall(f'GET {route} HTTP/1.0\r\nHost: local\r\n{auth}\r\n'.encode())
             raw = client.makefile('rb').read()
         return json.loads(raw.split(b'\r\n\r\n', 1)[1])
     except (OSError, IndexError, ValueError):
@@ -211,10 +216,12 @@ with tempfile.TemporaryDirectory() as scratch:
         with (root / (binary.name + '.log')).open('w+') as log:
             actor = subprocess.Popen([binary, '--contentRoot', root], env=env, stdout=log, stderr=log)
             try:
-                wait_for(lambda: unix_status(sock).get('client_instance_id') == client_id, actor)
+                wait_for(lambda: unix_get(sock).get('client_instance_id') == client_id, actor)
                 if binary == old:
                     wait_for(lambda: '/api/v1/neptune/agent/check-in' in observed['checkin'], actor)
                 else:
+                    policy = unix_get(sock, f'/v1/projects/{project}/policy', control)
+                    assert policy.get('schema') == 'exocortex.backup.policy.v1' and policy.get('revision') == 11, policy
                     def finished():
                         with sqlite3.connect(state / 'neptune.db') as db:
                             return db.execute('SELECT state FROM backup_runs WHERE run_id=?', (run_id,)).fetchone() == ('complete',)

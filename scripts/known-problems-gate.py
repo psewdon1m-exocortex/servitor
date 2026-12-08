@@ -192,8 +192,8 @@ def main() -> None:
     parser.add_argument("--report", type=pathlib.Path)
     args = parser.parse_args()
     policy = load(args.policy)
-    if policy.get("schema") != "exocortex.updater.known-problems-policy.v1":
-        stop("Unsupported Updater known-problems policy")
+    if policy.get("schema") not in {"exocortex.servitor.known-problems-policy.v1", "exocortex.updater.known-problems-policy.v1"}:
+        stop("Unsupported Servitor known-problems policy")
     ids = catalog_ids(policy, args.docs)
     run_url = f"https://github.com/{os.getenv('GITHUB_REPOSITORY', 'psewdon1m-exocortex/servitor')}/actions/runs/{os.getenv('GITHUB_RUN_ID')}" if os.getenv("GITHUB_RUN_ID") else ""
     classify(policy, ids, False, run_url)
@@ -219,31 +219,31 @@ def main() -> None:
             "checks": classify(policy, ids, False, run_url),
         }
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"Updater pre-signing Part 12 gate passed for {args.tag}")
+        print(f"Servitor pre-signing Part 12 gate passed for {args.tag}")
         return
     if not args.artifacts or not args.candidate or not args.pre_report:
         stop("Signed gate needs candidate metadata and pre-signing report")
     previous = load(args.pre_report)
     if previous.get("service") != service or previous.get("revision") != args.revision or previous.get("release_tag") != args.tag or previous.get("catalog_sha256") != policy["catalog_sha256"] or previous.get("checks") != classify(policy, ids, False, run_url):
-        stop("Updater pre-signing report is stale or incomplete")
+        stop("Servitor pre-signing report is stale or incomplete")
     verify_signed(args.artifacts, release_version, args.tag, load(args.candidate))
     if args.phase == "verify":
-        print("Updater signed release matches the candidate and exact release manifest")
+        print("Servitor signed release matches the candidate and exact release manifest")
         return
     if not args.public or not args.report:
         stop("Final gate needs anonymous release downloads")
     local = sorted(path for path in args.artifacts.iterdir() if path.is_file())
     remote = sorted(path for path in args.public.iterdir() if path.is_file())
     if {path.name for path in local} != {path.name for path in remote}:
-        stop("Published Updater release has missing or unexpected assets")
+        stop("Published Servitor release has missing or unexpected assets")
     for path in local:
         if sha(path) != sha(args.public / path.name):
-            stop(f"Published Updater release asset differs: {path.name}")
+            stop(f"Published Servitor release asset differs: {path.name}")
     report = dict(previous)
     report["checks"] = classify(policy, ids, True, run_url)
     report["published_asset_sha256"] = {path.name: sha(path) for path in local}
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Updater final Part 12 gate passed: {len(ids)} IDs and anonymous assets verified")
+    print(f"Servitor final Part 12 gate passed: {len(ids)} IDs and anonymous assets verified")
 
 
 if __name__ == "__main__":

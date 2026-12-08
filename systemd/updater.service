@@ -1,5 +1,5 @@
 [Unit]
-Description=Local VPS updater
+Description=Exocortex Servitor host service
 After=docker.service network-online.target
 Requires=docker.service
 

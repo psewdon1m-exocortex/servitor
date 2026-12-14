@@ -13,25 +13,26 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 	"servitor/internal/config"
 	"servitor/internal/kernel"
 	"servitor/internal/model"
 	"servitor/internal/release"
 	"servitor/internal/state"
+	"strings"
+	"sync"
+	"testing"
+	"time"
 )
 
 type groupRunner struct {
-	mu           sync.Mutex
-	calls        []string
-	old          map[string]string
-	version      string
-	failure      string
-	failed       bool
-	extraService bool
+	mu                sync.Mutex
+	calls             []string
+	old               map[string]string
+	version           string
+	failure           string
+	failed            bool
+	extraService      bool
+	gryphonMountFault string
 }
 
 func (r *groupRunner) Run(_ context.Context, name string, args, environment []string, directory string) ([]byte, error) {
@@ -55,10 +56,17 @@ func (r *groupRunner) Run(_ context.Context, name string, args, environment []st
 			service := map[string]any{"image": env["MASTERMIND_"+strings.ToUpper(component)+"_IMAGE"], "user": "10001:10001", "read_only": true, "cap_drop": []string{"ALL"}, "security_opt": []string{"no-new-privileges:true"}, "volumes": volumes}
 			if component == "core" {
 				service["ports"] = []map[string]any{{"host_ip": "127.0.0.1", "target": 18390, "published": "18390"}}
-				for _, source := range []string{"/run/neptune", "/run/exocortex"} {
+				for _, source := range []string{"/run/neptune", "/run/exocortex", "/run/gryphon"} {
 					volumes = append(volumes, map[string]any{"type": "bind", "source": source, "target": source, "read_only": true})
 				}
+				gryphonSource := "/etc/exocortex/gryphon/clients/mastermind"
+				if r.gryphonMountFault == "foreign" {
+					gryphonSource = "/etc/exocortex/gryphon/clients/another-head"
+				}
+				volumes = append(volumes, map[string]any{"type": "bind", "source": gryphonSource, "target": "/run/gryphon-link", "read_only": r.gryphonMountFault != "writable"})
 				service["volumes"] = volumes
+			} else if r.gryphonMountFault == "private-container" && component == "worker" {
+				service["volumes"] = append(volumes, map[string]any{"type": "bind", "source": "/run/gryphon", "target": "/run/gryphon", "read_only": true})
 			}
 			services[component] = service
 		}
@@ -132,8 +140,12 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 					return
 				}
 				valid := !(failure == "functional" && runner.version == "0.0.2")
+				bridgeVersion, weaverVersion := runner.version, ""
+				if runner.version == "0.0.2" {
+					bridgeVersion, weaverVersion = "0.1.1", "0.0.1"
+				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"verified": valid, "version": runner.version, "schema": 1, "vault": true, "worker": true,
-					"bridge_version": runner.version, "obsidian_version": "1.13.7", "model_sha256": strings.Repeat("a", 64)})
+					"bridge_version": bridgeVersion, "weaver_version": weaverVersion, "obsidian_version": "1.13.7", "model_sha256": strings.Repeat("a", 64)})
 			}))
 			defer core.Close()
 			env := "KERNEL_URL=http://127.0.0.1:18180\nKERNEL_SERVICE_TOKEN=fixture\nUPDATER_SERVICE_ID=mastermind\nUPDATER_COMPOSE_PROJECT_DIR=" + directory + "\nUPDATER_COMPOSE_FILE=compose.production.yaml\nUPDATER_COMPOSE_SERVICE=core\nUPDATER_CONTAINER_NAME=mastermind-core-1\nUPDATER_IMAGE_VARIABLE=MASTERMIND_CORE_IMAGE\nUPDATER_VERSION_VARIABLE=MASTERMIND_VERSION\nMASTERMIND_VERSION=0.0.1\nUPDATER_LOCAL_HEALTH_URL=" + core.URL + "/healthz\nUPDATER_CONTROL_TOKEN=synthetic-control\n"
@@ -168,12 +180,16 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 			resolved.Manifest.Image.Reference = "ghcr.io/test/core"
 			resolved.Manifest.Image.Digest = "sha256:" + strings.Repeat("d", 64)
 			resolved.Manifest.Mastermind = &model.MastermindRelease{Profile: "mastermind.components.v1", SourceSHA: strings.Repeat("a", 40), Platform: "linux/amd64", Components: next,
-				BridgeVersion: "0.0.2", ObsidianVersion: "1.13.7", ModelSHA256: strings.Repeat("a", 64), MinimumSourceSchema: 1, MaximumSourceSchema: 1, SavedCopyProtocol: 2, HealthProfile: "mastermind.functional.v1",
-				Dependencies: map[string]string{"kernel": "0.2.10", "volt": "0.1.5", "saturn": "0.1.15", "chronos": "0.1.1", "neptune": "0.1.7", "updater": "0.4.7"}}
+				BridgeVersion: "0.1.1", WeaverVersion: "0.0.1", ObsidianVersion: "1.13.7", ModelSHA256: strings.Repeat("a", 64), MinimumSourceSchema: 1, MaximumSourceSchema: 1, SavedCopyProtocol: 2, HealthProfile: "mastermind.functional.v1",
+				Dependencies: map[string]string{"kernel": "0.2.10", "volt": "0.1.5", "saturn": "0.1.15", "chronos": "0.1.1", "servitor": "0.6.32", "servitor_backup": "0.6.32", "updater": "0.6.32", "gryphon": "0.1.13", "wyvern": "0.0.13"}}
 			manifestBytes, _ := json.Marshal(resolved.Manifest)
 			var oldManifest model.ReleaseManifest
 			_ = json.Unmarshal(manifestBytes, &oldManifest)
 			oldManifest.Version, oldManifest.Mastermind.BridgeVersion = "0.0.1", "0.0.1"
+			oldManifest.Mastermind.WeaverVersion = ""
+			delete(oldManifest.Mastermind.Dependencies, "servitor")
+			delete(oldManifest.Mastermind.Dependencies, "servitor_backup")
+			oldManifest.Mastermind.Dependencies["neptune"] = "0.1.7"
 			oldManifest.Mastermind.Components = old
 			if failure == "legacy-source" {
 				oldManifest.Mastermind.SavedCopyProtocol = 0
@@ -307,6 +323,31 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 				if _, err := instance.PrepareMastermind(context.Background(), "mastermind", strings.Repeat("c", 32), "0.0.1", job.ID); err == nil {
 					t.Fatal("changed previous signed manifest accepted for rollback")
 				}
+			}
+		})
+	}
+}
+
+func TestMastermindGryphonMountsRemainScoped(t *testing.T) {
+	for _, fault := range []string{"", "foreign", "writable", "private-container"} {
+		t.Run("mount-"+fault, func(t *testing.T) {
+			directory := t.TempDir()
+			images := map[string]string{}
+			for _, name := range componentNames {
+				images[name] = "ghcr.io/test/" + name + "@sha256:" + strings.Repeat("a", 64)
+			}
+			runner := &groupRunner{gryphonMountFault: fault}
+			host := New(config.Runtime{SocketPath: "/run/exocortex/updater.sock"}, nil, runner)
+			head := config.HeadConfig{ID: "mastermind", ProjectDir: directory, EnvFile: filepath.Join(directory, ".env")}
+			if err := os.WriteFile(head.EnvFile, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			err := host.validateGroupCompose(context.Background(), head, "compose.production.yaml", images, "0.1.0")
+			if fault == "" && err != nil {
+				t.Fatalf("approved read-only Gryphon mounts: %v", err)
+			}
+			if fault != "" && (err == nil || !(strings.Contains(err.Error(), "mount") || strings.Contains(err.Error(), "unowned host path"))) {
+				t.Fatalf("expected mount rejection for %s, got %v", fault, err)
 			}
 		})
 	}

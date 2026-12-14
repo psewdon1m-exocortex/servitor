@@ -14,12 +14,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
-	"time"
 	"servitor/internal/config"
 	"servitor/internal/model"
 	"servitor/internal/release"
+	"strconv"
+	"strings"
+	"time"
 )
 
 var componentNames = []string{"core", "runtime", "worker"}
@@ -180,9 +180,10 @@ func (e *Engine) validateGroupCompose(ctx context.Context, head config.HeadConfi
 			}
 			allowed := filepath.Join(head.ProjectDir, "secrets", name)
 			ownSecret := volume.Source == allowed && volume.Target == "/run/mastermind"
-			agentSocket := name == "core" && volume.Source == volume.Target && (volume.Source == "/run/neptune" || volume.Source == "/run/wyvern" || volume.Source == filepath.Dir(e.runtime.SocketPath))
+			agentSocket := name == "core" && volume.Source == volume.Target && (volume.Source == "/run/neptune" || volume.Source == "/run/wyvern" || volume.Source == "/run/gryphon" || volume.Source == filepath.Dir(e.runtime.SocketPath))
 			wyvernLink := name == "core" && volume.Source == filepath.Join("/etc/exocortex/wyvern/clients", head.ID) && volume.Target == "/run/wyvern-link"
-			if !ownSecret && !agentSocket && !wyvernLink || strings.Contains(volume.Source, "docker.sock") || strings.Contains(volume.Target, "docker.sock") {
+			gryphonLink := name == "core" && volume.Source == filepath.Join("/etc/exocortex/gryphon/clients", head.ID) && volume.Target == "/run/gryphon-link"
+			if !ownSecret && !agentSocket && !wyvernLink && !gryphonLink || strings.Contains(volume.Source, "docker.sock") || strings.Contains(volume.Target, "docker.sock") {
 				return errors.New("Mastermind profile requests an unowned host path")
 			}
 		}
@@ -337,7 +338,7 @@ func (e *Engine) applyMastermind(ctx context.Context, job *model.Job, head confi
 	}
 	group := resolved.Manifest.Mastermind
 	if result["verified"] != true || result["version"] != job.Version || result["schema"] != float64(resolved.Manifest.DatabaseSchema) ||
-		result["bridge_version"] != group.BridgeVersion || result["obsidian_version"] != group.ObsidianVersion || result["model_sha256"] != group.ModelSHA256 ||
+		result["bridge_version"] != group.BridgeVersion || group.WeaverVersion != "" && result["weaver_version"] != group.WeaverVersion || result["obsidian_version"] != group.ObsidianVersion || result["model_sha256"] != group.ModelSHA256 ||
 		result["worker"] != true || result["vault"] != true {
 		return errors.New("Mastermind functional acceptance did not match the signed component group")
 	}
@@ -404,7 +405,7 @@ func (e *Engine) rollbackMastermind(ctx context.Context, job *model.Job, head co
 	if err != nil || json.Unmarshal(body, &previous) != nil || release.ValidateMastermind(previous) != nil || previous.Version != job.PreviousVersion {
 		return errors.New("rollback release profile is invalid")
 	}
-	if result["bridge_version"] != previous.Mastermind.BridgeVersion || result["obsidian_version"] != previous.Mastermind.ObsidianVersion || result["model_sha256"] != previous.Mastermind.ModelSHA256 {
+	if result["bridge_version"] != previous.Mastermind.BridgeVersion || previous.Mastermind.WeaverVersion != "" && result["weaver_version"] != previous.Mastermind.WeaverVersion || result["obsidian_version"] != previous.Mastermind.ObsidianVersion || result["model_sha256"] != previous.Mastermind.ModelSHA256 {
 		return errors.New("rollback did not recover the exact previous Bridge, Obsidian and model")
 	}
 	return nil

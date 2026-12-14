@@ -110,6 +110,7 @@ type MastermindRelease struct {
 	Platform            string            `json:"platform"`
 	Components          map[string]string `json:"components"`
 	BridgeVersion       string            `json:"bridge_version"`
+	WeaverVersion       string            `json:"weaver_version,omitempty"`
 	ObsidianVersion     string            `json:"obsidian_version"`
 	ModelSHA256         string            `json:"model_sha256"`
 	MinimumSourceSchema int               `json:"minimum_source_schema"`

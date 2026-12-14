@@ -16,7 +16,7 @@ func ValidateMastermind(manifest model.ReleaseManifest) error {
 	group := manifest.Mastermind
 	if manifest.Service != "mastermind" || group == nil || group.Profile != "mastermind.components.v1" ||
 		group.Platform != "linux/amd64" || !sourceRevision.MatchString(group.SourceSHA) ||
-		group.HealthProfile != "mastermind.functional.v1" || group.SavedCopyProtocol != 2 || group.BridgeVersion != manifest.Version ||
+		group.HealthProfile != "mastermind.functional.v1" || group.SavedCopyProtocol != 2 || !semver.MatchString(group.BridgeVersion) ||
 		!semver.MatchString(group.ObsidianVersion) || !artifactHash.MatchString(group.ModelSHA256) ||
 		group.MinimumSourceSchema < 1 || group.MaximumSourceSchema < group.MinimumSourceSchema || manifest.DatabaseSchema < 1 {
 		return errors.New("Mastermind release metadata is incomplete or incompatible")
@@ -32,7 +32,20 @@ func ValidateMastermind(manifest model.ReleaseManifest) error {
 	if group.Components["core"] != manifest.Image.Reference+"@"+manifest.Image.Digest {
 		return errors.New("Mastermind primary image differs from its component group")
 	}
-	for _, name := range []string{"kernel", "volt", "saturn", "chronos", "neptune", "updater"} {
+	required := []string{"kernel", "volt", "saturn", "chronos", "updater"}
+	if version, canonical := group.Dependencies["servitor"]; canonical {
+		if !semver.MatchString(group.WeaverVersion) || version != group.Dependencies["servitor_backup"] ||
+			version != group.Dependencies["updater"] {
+			return errors.New("Mastermind Servitor, backup worker and embedded component metadata is incomplete or inconsistent")
+		}
+		required = append(required, "servitor", "servitor_backup", "gryphon", "wyvern")
+	} else {
+		if group.BridgeVersion != manifest.Version || group.WeaverVersion != "" {
+			return errors.New("Legacy Mastermind component metadata is incompatible")
+		}
+		required = append(required, "neptune")
+	}
+	for _, name := range required {
 		if !semver.MatchString(group.Dependencies[name]) {
 			return errors.New("Mastermind release requires the exact tested dependency tuple")
 		}

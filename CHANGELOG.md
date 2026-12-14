@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.32
+
+- Accept the registered Mastermind Core's read-only Gryphon socket and head-scoped credentials during group update and rollback.
+- Verify independently versioned Bridge and Weaver in the signed Mastermind group while preserving the previous release format.
+
 ## 0.6.18 — Servitor transition
 
 - Keep the existing Updater release channel and signing pin for in-place upgrades.

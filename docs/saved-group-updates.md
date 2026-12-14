@@ -2,6 +2,8 @@
 
 The own-head API advertises `mastermind.saved-copy.v2` together with components, spool and enrollment capabilities. Group updates require one exact signed release containing Core, Runtime and Worker. Both the target manifest and the protected, digest-pinned installed manifest must contain `saved_copy_protocol: 2` in their `mastermind` section. The live Core writer-barrier receipt must also report `saved_copy_protocol: 2`. A legacy Core is rejected before component stop or replacement; it needs a separately qualified compatibility migration.
 
+Servitor checks the exact Bridge and Weaver versions declared by canonical Mastermind manifests against the running Core during apply and rollback. The Compose validator permits the read-only Gryphon client socket directory and the registered head's client credentials in Core. Runtime and Worker cannot mount either path. Earlier signed manifests retain their original dependency and Bridge version contract.
+
 1. Verify and pre-pull all three immutable images before the application takes its writer barrier.
 2. The application creates its standard encrypted ZIP and starts a single-use browser download from the original `Create backup and install` action. After the response transfer completes, it streams the transient server ZIP to the own-head spool and deletes the server copy. No second confirmation or file selection is required for the normal update. Browser download initiation does not prove local disk persistence.
 3. The application checks the ZIP size and SHA-256 before the spool handoff. Neither the browser nor the API buffers the entire archive. Interrupted download or spool failure blocks installation.

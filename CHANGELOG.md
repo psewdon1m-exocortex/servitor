@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.33
+
+- Prepare the Backup enrollment directories for the `neptune-clients` group before redeeming a one-time code. A clean host can then read each project registration with the same permissions as an existing host.
+- Resolve only the Saturn hostname and port during Backup enrollment. A head can enroll with the two discovery grants and its existing service-specific permissions.
+
 ## 0.6.32
 
 - Accept the registered Mastermind Core's read-only Gryphon socket and head-scoped credentials during group update and rollback.

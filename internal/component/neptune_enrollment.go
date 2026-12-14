@@ -164,7 +164,8 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 	if err != nil {
 		return NeptuneEnrollmentResult{}, err
 	}
-	snapshot, err := kernel.Load(head.KernelURL, head.KernelServiceToken, head.KernelCachePath, 5*time.Second)
+	snapshot, err := kernel.LoadLive(head.KernelURL, head.KernelServiceToken, head.KernelCachePath, 5*time.Second,
+		"services.saturn.sni", "services.saturn.port")
 	if err != nil {
 		return NeptuneEnrollmentResult{}, err
 	}
@@ -192,6 +193,22 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 			return NeptuneEnrollmentResult{}, err
 		}
 	}
+	group, err := user.LookupGroup("neptune-clients")
+	if err != nil {
+		return NeptuneEnrollmentResult{}, errors.New("The neptune-clients group is unavailable; install Servitor Backup first")
+	}
+	gid, err := strconv.Atoi(group.Gid)
+	if err != nil {
+		return NeptuneEnrollmentResult{}, err
+	}
+	clientsDir := "/etc/neptune/clients"
+	projectsDir := "/etc/neptune/projects"
+	for _, directory := range []string{clientsDir, projectsDir} {
+		if err := prepareBackupEnrollmentDirectory(directory, gid); err != nil {
+			return NeptuneEnrollmentResult{}, fmt.Errorf("prepare Backup enrollment directory: %w", err)
+		}
+	}
+
 	redeemed, err := redeemSaturnEnrollment(origin, strings.TrimSpace(code))
 	if err != nil {
 		return NeptuneEnrollmentResult{}, err
@@ -207,22 +224,6 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 		}
 	}
 
-	group, err := user.LookupGroup("neptune-clients")
-	if err != nil {
-		return NeptuneEnrollmentResult{}, errors.New("The neptune-clients group is unavailable; install Servitor Backup first")
-	}
-	gid, err := strconv.Atoi(group.Gid)
-	if err != nil {
-		return NeptuneEnrollmentResult{}, err
-	}
-	clientsDir := "/etc/neptune/clients"
-	projectsDir := "/etc/neptune/projects"
-	if err := os.MkdirAll(clientsDir, 0o750); err != nil {
-		return NeptuneEnrollmentResult{}, err
-	}
-	if err := os.MkdirAll(projectsDir, 0o750); err != nil {
-		return NeptuneEnrollmentResult{}, err
-	}
 	controlToken, err := randomToken()
 	if err != nil {
 		return NeptuneEnrollmentResult{}, err
@@ -338,6 +339,28 @@ func EnrollNeptuneProject(runtimeConfig config.Runtime, headID, projectID, expor
 		return NeptuneEnrollmentResult{}, err
 	}
 	return NeptuneEnrollmentResult{ProjectID: projectID, ProducerSlug: redeemed.Slug, NamespaceSlug: redeemed.NamespaceSlug, DeploymentID: redeemed.DeploymentID, SocketGID: gid, MirrorRoot: redeemed.MirrorRoot}, nil
+}
+
+func prepareBackupEnrollmentDirectory(path string, gid int) error {
+	if err := os.MkdirAll(path, 0o750); err != nil {
+		return err
+	}
+	directory, err := os.OpenFile(path, syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	info, err := directory.Stat()
+	if err != nil {
+		return err
+	}
+	if info.Sys().(*syscall.Stat_t).Uid != 0 {
+		return errors.New("Backup enrollment directory is not root-owned")
+	}
+	if err := directory.Chown(0, gid); err != nil {
+		return err
+	}
+	return directory.Chmod(0o750)
 }
 
 func backupRegistrationBinary() string {

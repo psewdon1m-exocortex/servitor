@@ -1,9 +1,42 @@
 package component
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
+
+func TestBackupEnrollmentDirectoryIsReadableByBackupGroup(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("requires root to exercise Backup enrollment ownership")
+	}
+	parent := t.TempDir()
+	const backupGID = 24567
+	directory := filepath.Join(parent, "projects")
+	if err := os.Mkdir(directory, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareBackupEnrollmentDirectory(directory, backupGID); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := info.Sys().(*syscall.Stat_t)
+	if owner.Uid != 0 || owner.Gid != backupGID || info.Mode().Perm() != 0o750 {
+		t.Fatalf("enrollment directory owner or mode differs: uid %d, gid %d, mode %o", owner.Uid, owner.Gid, info.Mode().Perm())
+	}
+	link := filepath.Join(parent, "clients")
+	if err := os.Symlink(directory, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareBackupEnrollmentDirectory(link, backupGID); err == nil {
+		t.Fatal("symlink was accepted as the Backup enrollment directory")
+	}
+}
 
 func TestAdoptedHostRegistersProjectsWithServitor(t *testing.T) {
 	t.Setenv("SERVITOR_MANAGED_BACKUP", "true")

@@ -14,6 +14,42 @@ if systemctl is-active --quiet neptune.service servitor-backup.service; then
   exit 1
 fi
 
+assert_helper_mounts() {
+  local supervisor_executable supervisor_pid attempt
+  supervisor_executable=$(readlink -f /usr/bin/updater)
+  for attempt in {1..40}; do
+    supervisor_pid=$(systemctl show --value --property=MainPID updater.service)
+    if [[ "$supervisor_pid" -gt 1 && $(readlink -f "/proc/$supervisor_pid/exe") == "$supervisor_executable" ]]; then
+      break
+    fi
+    sleep 0.25
+  done
+  [[ "$supervisor_pid" -gt 1 && $(readlink -f "/proc/$supervisor_pid/exe") == "$supervisor_executable" ]]
+  python3 - "$supervisor_pid" <<'PYTHON'
+import os
+import stat
+import sys
+from pathlib import Path
+
+pid = int(sys.argv[1])
+if pid < 2:
+    raise SystemExit("The updater main process is not running")
+process_root = Path("/proc") / str(pid) / "root"
+for name in ("neptune", "gryphon", "gryphon-admin", "wyvern", "wyvern-admin"):
+    host = Path("/run") / name
+    visible = process_root / "run" / name
+    original, effective = host.lstat(), visible.lstat()
+    if not stat.S_ISDIR(effective.st_mode) or (original.st_dev, original.st_ino) != (effective.st_dev, effective.st_ino):
+        raise SystemExit(f"The updater mount is not the host runtime directory: {name}")
+    if os.statvfs(visible).f_flag & os.ST_RDONLY:
+        raise SystemExit(f"The updater runtime directory is read-only: {name}")
+if not os.statvfs(process_root / "etc").f_flag & os.ST_RDONLY:
+    raise SystemExit("The updater filesystem protection is disabled")
+print("Updater helper mounts are writable and the rest of the system remains protected")
+PYTHON
+}
+assert_helper_mounts
+
 temp=$(mktemp -d)
 cleanup() {
   if (( $? != 0 )); then
@@ -67,6 +103,7 @@ for attempt in {1..40}; do
 done
 [[ $(stat -c %i /run/neptune) == "$socket_inode" ]]
 [[ $(systemctl show --value --property=Id neptune.service) == servitor-backup.service ]]
+assert_helper_mounts
 python3 - "$temp/first.json" "$temp/restarted.json" "$bundle/$manifest" <<'PY'
 import json
 import sys

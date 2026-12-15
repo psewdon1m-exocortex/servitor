@@ -5,6 +5,9 @@ Requires=docker.service
 
 [Service]
 Type=simple
+# Create helper paths before the main process builds its protected mount namespace.
+# mkdir -p preserves owners and modes on existing helper paths.
+ExecStartPre=+/usr/bin/mkdir -p -m 0750 -- /run/neptune /run/gryphon /run/gryphon-admin /run/wyvern /run/wyvern-admin
 ExecStart=/usr/bin/servitor serve
 Restart=on-failure
 RestartSec=3

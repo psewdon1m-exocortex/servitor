@@ -8,12 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
-	"time"
 	"servitor/internal/config"
 	"servitor/internal/kernel"
 	"servitor/internal/model"
 	"servitor/internal/release"
+	"strings"
+	"time"
 )
 
 var mastermindRequestID = regexp.MustCompile(`^[a-f0-9]{32}$`)
@@ -37,6 +37,16 @@ func manifestHash(path string) (string, error) {
 	}
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+func (e *Engine) mastermindRollbackTarget(head config.HeadConfig, id, version string) (model.Job, error) {
+	target, ok := e.store.Get(id)
+	if !ok || target.Service != "mastermind" || target.HeadID != head.ID || target.State != "COMPLETED" ||
+		target.Version != head.CurrentVersion || target.PreviousVersion != version ||
+		!target.RollbackAvailable || target.PreviousManifestSHA256 == "" || len(target.PreviousComponents) != 3 {
+		return model.Job{}, errors.New("version rollback must name a completed own-head update of the installed version")
+	}
+	return target, nil
 }
 
 // Prepare downloads and independently verifies the exact release and pre-pulls
@@ -64,12 +74,9 @@ func (e *Engine) PrepareMastermind(ctx context.Context, headID, requestID, versi
 	}
 	var rollbackTarget model.Job
 	if rollbackOf != "" {
-		var ok bool
-		rollbackTarget, ok = e.store.Get(rollbackOf)
-		if !ok || rollbackTarget.Service != "mastermind" || rollbackTarget.HeadID != headID || rollbackTarget.State != "COMPLETED" ||
-			rollbackTarget.Version != head.CurrentVersion || rollbackTarget.PreviousVersion != version ||
-			!rollbackTarget.RollbackAvailable || rollbackTarget.PreviousManifestSHA256 == "" || len(rollbackTarget.PreviousComponents) != 3 {
-			return model.Job{}, errors.New("version rollback must name a completed own-head update of the installed version")
+		rollbackTarget, err = e.mastermindRollbackTarget(head, rollbackOf, version)
+		if err != nil {
+			return model.Job{}, err
 		}
 	}
 	if version == head.CurrentVersion || rollbackOf == "" && !release.SupportsMinimum(version, head.CurrentVersion) {

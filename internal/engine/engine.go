@@ -338,10 +338,6 @@ func (e *Engine) run(job model.Job, head config.HeadConfig) {
 		))
 		return
 	}
-	if !release.Upgrade(resolved.Manifest.Version, head.CurrentVersion) {
-		fail(errors.New("installation requires a newer stable release; use rollback for recovery"))
-		return
-	}
 	job.Version = resolved.Manifest.Version
 	if job.Service == "mastermind" {
 		if err := e.applyMastermind(ctx, &job, head, resolved, update); err != nil {
@@ -358,6 +354,10 @@ func (e *Engine) run(job model.Job, head config.HeadConfig) {
 			return
 		}
 		e.prune()
+		return
+	}
+	if !release.Upgrade(resolved.Manifest.Version, head.CurrentVersion) {
+		fail(errors.New("installation requires a newer stable release; use rollback for recovery"))
 		return
 	}
 	deployment, err := readDeployment(resolved.ComposePath, job.Service)

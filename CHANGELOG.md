@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.34
+
+- Execute a prepared Mastermind version return through the group update engine. Apply rechecks the completed update for the same head and the exact digest of its previous signed release.
+
 ## 0.6.33
 
 - Prepare the Backup enrollment directories for the `neptune-clients` group before redeeming a one-time code. A clean host can then read each project registration with the same permissions as an existing host.

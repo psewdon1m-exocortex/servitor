@@ -209,6 +209,19 @@ func (e *Engine) applyMastermind(ctx context.Context, job *model.Job, head confi
 	if err != nil || hash != preparation.ManifestSHA256 {
 		return errors.New("Mastermind release changed after pre-pull preparation")
 	}
+	if preparation.RollbackOf == "" {
+		if !release.Upgrade(resolved.Manifest.Version, head.CurrentVersion) {
+			return errors.New("Mastermind installation requires a newer stable release")
+		}
+	} else {
+		target, err := e.mastermindRollbackTarget(head, preparation.RollbackOf, resolved.Manifest.Version)
+		if err != nil {
+			return err
+		}
+		if target.PreviousManifestSHA256 != hash {
+			return errors.New("previous immutable release metadata changed")
+		}
+	}
 	images := resolved.Manifest.Mastermind.Components
 	values, err := config.ParseEnvFile(head.EnvFile)
 	if err != nil {

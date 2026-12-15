@@ -89,7 +89,11 @@ func (r *groupRunner) Run(_ context.Context, name string, args, environment []st
 		return []byte(r.old[component]), nil
 	}
 	if strings.Contains(call, "update-migrate") {
-		r.version = "0.0.2"
+		for i, arg := range args[:len(args)-1] {
+			if arg == "--version" {
+				r.version = args[i+1]
+			}
+		}
 		if r.failure == "migration" || r.failure == "rollback" {
 			r.failed = true
 			return nil, errors.New("injected migration failure")
@@ -102,6 +106,34 @@ func (r *groupRunner) Run(_ context.Context, name string, args, environment []st
 		r.version = "0.0.1"
 	}
 	return []byte("ok"), nil
+}
+
+func savedMastermindFixture(t *testing.T, store *state.Store, requestID, version, preparationID string, payload []byte) model.UpdateRequest {
+	t.Helper()
+	digest := sha256.Sum256(payload)
+	hash := hex.EncodeToString(digest[:])
+	spool, err := store.CreateSpool("mastermind", requestID, state.SpoolFilename, int64(len(payload)), hash, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.UploadSpool(context.Background(), "mastermind", spool.ID, bytes.NewReader(payload), int64(len(payload))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.SealSpool("mastermind", spool.ID); err != nil {
+		t.Fatal(err)
+	}
+	proof, err := json.Marshal(BackupReceipt{Schema: "exocortex.update-backup.v2", ID: requestID, HeadID: "mastermind",
+		Service: "mastermind", Version: version, Filename: state.SpoolFilename, Size: len(payload), SHA256: hash,
+		Expires: time.Now().Add(15 * time.Minute).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded := base64.RawURLEncoding.EncodeToString(proof)
+	mac := hmac.New(sha256.New, []byte("synthetic-control"))
+	mac.Write([]byte(encoded))
+	return model.UpdateRequest{HeadID: "mastermind", RequestID: requestID, Service: "mastermind", Version: version,
+		PreparationID: preparationID, Backup: model.Backup{SpoolID: spool.ID},
+		BackupReceipt: encoded + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), OperatorSaved: true}
 }
 
 func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
@@ -119,13 +151,15 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 			digest := sha256.Sum256(payload)
 			hash := hex.EncodeToString(digest[:])
 			requestID := strings.Repeat("a", 32)
+			rollbackRequest := strings.Repeat("b", 32)
 			core := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "Bearer synthetic-control" {
 					w.WriteHeader(401)
 					return
 				}
 				var input map[string]any
-				if json.NewDecoder(r.Body).Decode(&input) != nil || input["request_id"] != requestID {
+				if json.NewDecoder(r.Body).Decode(&input) != nil ||
+					input["request_id"] != requestID && input["request_id"] != rollbackRequest {
 					w.WriteHeader(400)
 					return
 				}
@@ -136,7 +170,7 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 						w.WriteHeader(409)
 						return
 					}
-					_ = json.NewEncoder(w).Encode(map[string]any{"held": true, "request_id": requestID, "schema": 1, "saved_copy_protocol": 2})
+					_ = json.NewEncoder(w).Encode(map[string]any{"held": true, "request_id": input["request_id"], "schema": 1, "saved_copy_protocol": 2})
 					return
 				}
 				valid := !(failure == "functional" && runner.version == "0.0.2")
@@ -225,25 +259,12 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			spool, err := store.CreateSpool("mastermind", requestID, state.SpoolFilename, int64(len(payload)), hash, time.Now())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err = store.UploadSpool(context.Background(), "mastermind", spool.ID, bytes.NewReader(payload), int64(len(payload))); err != nil {
-				t.Fatal(err)
-			}
-			if _, err = store.SealSpool("mastermind", spool.ID); err != nil {
-				t.Fatal(err)
-			}
-			input := model.UpdateRequest{HeadID: "mastermind", RequestID: requestID, Service: "mastermind", Version: "0.0.2", PreparationID: preparation.ID, Backup: model.Backup{SpoolID: spool.ID}}
-			if _, err = instance.StartDownloaded(input, "synthetic-control"); err == nil {
+			input := savedMastermindFixture(t, store, requestID, "0.0.2", preparation.ID, payload)
+			unconfirmed := input
+			unconfirmed.BackupReceipt, unconfirmed.OperatorSaved = "", false
+			if _, err = instance.StartDownloaded(unconfirmed, "synthetic-control"); err == nil {
 				t.Fatal("group apply accepted without operator saved-copy proof")
 			}
-			proof, _ := json.Marshal(BackupReceipt{Schema: "exocortex.update-backup.v2", ID: requestID, HeadID: "mastermind", Service: "mastermind", Version: "0.0.2", Filename: state.SpoolFilename, Size: len(payload), SHA256: hash, Expires: time.Now().Add(15 * time.Minute).Unix()})
-			encoded := base64.RawURLEncoding.EncodeToString(proof)
-			mac := hmac.New(sha256.New, []byte("synthetic-control"))
-			mac.Write([]byte(encoded))
-			input.BackupReceipt, input.OperatorSaved = encoded+"."+base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), true
 			if _, err = instance.StartDownloaded(input, "foreign-control"); err == nil {
 				t.Fatal("wrong signer accepted")
 			}
@@ -302,7 +323,6 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 				t.Fatal("Apply retry lost durable identity")
 			}
 			if failure == "none" {
-				rollbackRequest := strings.Repeat("b", 32)
 				if _, err := instance.PrepareMastermind(context.Background(), "mastermind", rollbackRequest, "0.0.1"); err == nil {
 					t.Fatal("unapproved downgrade accepted")
 				}
@@ -323,6 +343,70 @@ func TestMastermindGroupPrepareApplyAndFailureOrdering(t *testing.T) {
 				if _, err := instance.PrepareMastermind(context.Background(), "mastermind", strings.Repeat("c", 32), "0.0.1", job.ID); err == nil {
 					t.Fatal("changed previous signed manifest accepted for rollback")
 				}
+				if err := os.WriteFile(resolved.ManifestPath, oldManifestBytes, 0600); err != nil {
+					t.Fatal(err)
+				}
+				runner.mu.Lock()
+				runner.old = next
+				runner.mu.Unlock()
+				returnInput := savedMastermindFixture(t, store, rollbackRequest, "0.0.1", preparedRollback.ID, payload)
+				returnJob, err := instance.StartDownloaded(returnInput, "synthetic-control")
+				if err != nil {
+					t.Fatal(err)
+				}
+				deadline := time.Now().Add(5 * time.Second)
+				for instance.Busy() && time.Now().Before(deadline) {
+					time.Sleep(time.Millisecond)
+				}
+				returned, ok := store.Get(returnJob.ID)
+				if !ok || returned.State != "COMPLETED" || returned.RollbackOf != job.ID || returned.Version != "0.0.1" {
+					t.Fatalf("prepared version return did not complete: %#v", returned)
+				}
+				env, err := config.ParseEnvFile(envPath)
+				if err != nil || env["MASTERMIND_VERSION"] != "0.0.1" || env["MASTERMIND_RELEASE_SHA256"] != hex.EncodeToString(oldDigest[:]) {
+					t.Fatal("version return did not activate the previous signed deployment", err)
+				}
+				for _, name := range componentNames {
+					if env["MASTERMIND_"+strings.ToUpper(name)+"_IMAGE"] != old[name] {
+						t.Fatal("version return did not restore the complete image group")
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestMastermindRollbackTargetRequiresCurrentCompletedOwnHeadJob(t *testing.T) {
+	store, err := state.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := New(config.Runtime{}, store, nil)
+	head := config.HeadConfig{ID: "mastermind", CurrentVersion: "0.0.2"}
+	job := model.Job{ID: "recorded-update", RequestID: "original-request", HeadID: head.ID, Service: "mastermind",
+		Version: "0.0.2", State: "COMPLETED", PreviousVersion: "0.0.1", RollbackAvailable: true,
+		PreviousManifestSHA256: strings.Repeat("a", 64),
+		PreviousComponents:     map[string]string{"core": "core", "runtime": "runtime", "worker": "worker"}}
+	if err := store.Save(job); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := instance.mastermindRollbackTarget(head, job.ID, "0.0.1"); err != nil || target.ID != job.ID {
+		t.Fatalf("own completed update did not authorize its recorded previous version: %v", err)
+	}
+	for _, test := range []struct {
+		name  string
+		head  config.HeadConfig
+		id    string
+		prior string
+	}{
+		{"foreign head", config.HeadConfig{ID: "another-head", CurrentVersion: "0.0.2"}, job.ID, "0.0.1"},
+		{"stale current", config.HeadConfig{ID: head.ID, CurrentVersion: "0.0.3"}, job.ID, "0.0.1"},
+		{"unrecorded version", head, job.ID, "0.0.0"},
+		{"unknown job", head, "not-recorded", "0.0.1"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := instance.mastermindRollbackTarget(test.head, test.id, test.prior); err == nil {
+				t.Fatal("unapproved rollback target was accepted")
 			}
 		})
 	}

@@ -12,7 +12,7 @@ public sealed class ProjectBackupExporter(HttpClient httpClient)
     private const long MaximumBytes = 8L * 1024 * 1024 * 1024;
 
     public async Task<ExportArtifactReceipt?> ExportAsync(Uri exportUri, string token, string destinationPath,
-        CancellationToken cancellationToken = default, string? purpose = null)
+        CancellationToken cancellationToken = default, string? purpose = null, string? mirrorChallenge = null)
     {
         Validate(exportUri, purpose);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -21,11 +21,20 @@ public sealed class ProjectBackupExporter(HttpClient httpClient)
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.AcceptEncoding.ParseAdd("identity");
         if (purpose is not null) request.Headers.Add("X-Neptune-Purpose", purpose);
+        if (purpose == "mirror")
+        {
+            if (!MastermindMirror.ValidChallenge(mirrorChallenge))
+                throw new InvalidDataException("The Mastermind mirror challenge is invalid.");
+            request.Headers.Add(MastermindMirror.ProtocolHeader, MastermindMirror.Protocol);
+            request.Headers.Add(MastermindMirror.NonceHeader, mirrorChallenge!);
+        }
         using var headers = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
         headers.CancelAfter(TimeSpan.FromMinutes(5)); // snapshot copying and encryption precede the response
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headers.Token);
         response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentType?.MediaType is not "application/zip" || response.Content.Headers.ContentEncoding.Count != 0)
+        var mediaType = purpose == "mirror" ? MastermindMirror.MediaType : "application/zip";
+        if (response.Content.Headers.ContentType?.MediaType != mediaType || response.Content.Headers.ContentEncoding.Count != 0
+            || purpose == "mirror" && SingleHeader(response, MastermindMirror.ProtocolHeader) != MastermindMirror.Protocol)
             throw new InvalidDataException("Project export has an unsupported content type or encoding.");
         var declared = response.Content.Headers.ContentLength;
         if (declared is < 1 or > MaximumBytes || purpose is not null && declared is null)

@@ -142,6 +142,8 @@ public sealed class MirrorWorker(
         var mirror = project.Mirror ?? throw new InvalidOperationException("Mirror is not configured.");
         var runDirectory = Path.Combine(options.StateDirectory, "mirror-spool", project.ProjectId + "-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(runDirectory);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(runDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
             var exportToken = await CredentialFile.ReadAsync(project.ExportTokenFile, cancellationToken);
@@ -149,7 +151,15 @@ public sealed class MirrorWorker(
             var exporter = new ProjectBackupExporter(clients.CreateClient("neptune"));
             ExportArtifactReceipt? exported = null;
             if (project.ProjectId == "mastermind")
-                exported = await exporter.ExportAsync(mirror.ExportUri, exportToken, source, cancellationToken, "mirror");
+            {
+                var ciphertext = Path.Combine(runDirectory, "dataset.enc");
+                var challenge = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+                exported = await exporter.ExportAsync(mirror.ExportUri, exportToken, ciphertext, cancellationToken, "mirror", challenge)
+                    ?? throw new InvalidDataException("The encrypted Mastermind mirror receipt is missing.");
+                var credential = await CredentialFile.ReadAsync(project.ControlTokenFile, cancellationToken);
+                await MastermindMirror.DecryptAsync(ciphertext, source, credential, challenge, exported.Generation, cancellationToken);
+                File.Delete(ciphertext);
+            }
             else
                 await DownloadExportAsync(mirror.ExportUri, exportToken, source, cancellationToken);
             var contentRoot = runDirectory;
